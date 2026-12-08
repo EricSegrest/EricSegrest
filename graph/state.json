@@ -300,17 +300,6 @@
     "folderId": "46323",
     "color": "#2d70b3"
    },
-   {
-    "type": "expression",
-    "id": "46356",
-    "folderId": "46323",
-    "color": "#000000"
-   },
-   {
-    "type": "expression",
-    "id": "46321",
-    "color": "#c74440"
-   }
   ]
  },
  "includeFunctionParametersInRandomSeed": true,
