@@ -1,0 +1,319 @@
+{
+ "version": 11,
+ "randomSeed": "df713427943021498aeb35057281c7ce",
+ "graph": {
+  "viewport": {
+   "xmin": -10,
+   "ymin": -20,
+   "xmax": 10,
+   "ymax": 20
+  },
+  "squareAxes": false,
+  "__v12ViewportLatexStash": {
+   "xmin": "-10",
+   "xmax": "10",
+   "ymin": "-H_{eight}",
+   "ymax": "H_{eight}"
+  }
+ },
+ "expressions": {
+  "list": [
+   {
+    "type": "folder",
+    "id": "46311",
+    "title": "Colors",
+    "collapsed": true
+   },
+   {
+    "type": "expression",
+    "id": "46312",
+    "folderId": "46311",
+    "color": "#2d70b3",
+    "latex": "c_{0}=\\operatorname{rgb}\\left(255,255,255\\right)"
+   },
+   {
+    "type": "expression",
+    "id": "46313",
+    "folderId": "46311",
+    "color": "#388c46",
+    "latex": "c_{1}=\\operatorname{rgb}\\left(0,0,0\\right)"
+   },
+   {
+    "type": "expression",
+    "id": "46314",
+    "folderId": "46311",
+    "color": "#6042a6",
+    "latex": "c_{2}=\\operatorname{rgb}\\left(150,150,150\\right)"
+   },
+   {
+    "type": "expression",
+    "id": "46315",
+    "folderId": "46311",
+    "color": "#000000",
+    "latex": "c_{3}=\\operatorname{rgb}\\left(250,150,150\\right)"
+   },
+   {
+    "type": "expression",
+    "id": "46316",
+    "folderId": "46311",
+    "color": "#c74440",
+    "latex": "c_{4}=\\operatorname{rgb}\\left(150,250,150\\right)"
+   },
+   {
+    "type": "expression",
+    "id": "46317",
+    "folderId": "46311",
+    "color": "#2d70b3",
+    "latex": "c_{5}=\\operatorname{rgb}\\left(150,150,250\\right)"
+   },
+   {
+    "type": "expression",
+    "id": "46319",
+    "folderId": "46311",
+    "color": "#6042a6",
+    "latex": "c_{6}=\\operatorname{rgb}\\left(240,240,240\\right)"
+   },
+   {
+    "type": "expression",
+    "id": "46354",
+    "folderId": "46311",
+    "color": "#388c46",
+    "latex": "c_{7}=\\operatorname{rgb}\\left(240-\\left\\{i=P_{age}:1,0\\right\\}200,240-\\left\\{i=P_{age}:1,0\\right\\}200,240-\\left\\{i=P_{age}:1,0\\right\\}250\\right)\\operatorname{for}\\ i=\\left[1...4\\right]"
+   },
+   {
+    "type": "expression",
+    "id": "46359",
+    "folderId": "46311",
+    "color": "#388c46",
+    "latex": "c_{8a}=\\left(\\operatorname{rgb}\\left(100+\\left\\{i=P_{age}:1,0\\right\\}155,100+\\left\\{i=P_{age}:1,0\\right\\}155,100+\\left\\{i=P_{age}:1,0\\right\\}155\\right)\\operatorname{for}\\ i=\\left[1...4\\right]\\right)\\left[1\\right]"
+   },
+   {
+    "type": "expression",
+    "id": "46360",
+    "folderId": "46311",
+    "color": "#6042a6",
+    "latex": "c_{8b}=\\left(\\operatorname{rgb}\\left(100+\\left\\{i=P_{age}:1,0\\right\\}155,100+\\left\\{i=P_{age}:1,0\\right\\}155,100+\\left\\{i=P_{age}:1,0\\right\\}155\\right)\\operatorname{for}\\ i=\\left[1...4\\right]\\right)\\left[2\\right]"
+   },
+   {
+    "type": "expression",
+    "id": "46361",
+    "folderId": "46311",
+    "color": "#000000",
+    "latex": "c_{8c}=\\left(\\operatorname{rgb}\\left(100+\\left\\{i=P_{age}:1,0\\right\\}155,100+\\left\\{i=P_{age}:1,0\\right\\}155,100+\\left\\{i=P_{age}:1,0\\right\\}155\\right)\\operatorname{for}\\ i=\\left[1...4\\right]\\right)\\left[3\\right]"
+   },
+   {
+    "type": "expression",
+    "id": "46362",
+    "folderId": "46311",
+    "color": "#c74440",
+    "latex": "c_{8d}=\\left(\\operatorname{rgb}\\left(100+\\left\\{i=P_{age}:1,0\\right\\}155,100+\\left\\{i=P_{age}:1,0\\right\\}155,100+\\left\\{i=P_{age}:1,0\\right\\}155\\right)\\operatorname{for}\\ i=\\left[1...4\\right]\\right)\\left[4\\right]"
+   },
+   {
+    "type": "expression",
+    "id": "46355",
+    "folderId": "46311",
+    "color": "#6042a6"
+   },
+   {
+    "type": "expression",
+    "id": "46318",
+    "color": "#388c46",
+    "latex": "\\sin0x<3",
+    "colorLatex": "c_{6}",
+    "fillOpacity": "1"
+   },
+   {
+    "type": "folder",
+    "id": "46334",
+    "title": "Variables"
+   },
+   {
+    "type": "text",
+    "id": "46347",
+    "folderId": "46334",
+    "text": "Distance currently scrolled"
+   },
+   {
+    "type": "expression",
+    "id": "46335",
+    "folderId": "46334",
+    "color": "#388c46",
+    "latex": "S_{croll}=0"
+   },
+   {
+    "type": "text",
+    "id": "46349",
+    "folderId": "46334",
+    "text": "Page index [1: Home, 2: Work, 3: Research, 4: About]"
+   },
+   {
+    "type": "expression",
+    "id": "46336",
+    "folderId": "46334",
+    "color": "#6042a6",
+    "latex": "P_{age}=1",
+    "slider": {
+     "hardMin": true,
+     "hardMax": true,
+     "min": "1",
+     "max": "4",
+     "step": "1"
+    }
+   },
+   {
+    "type": "text",
+    "id": "46351",
+    "folderId": "46334",
+    "text": "Height of domain maintain 1:1 ratio between x:y length scales"
+   },
+   {
+    "type": "expression",
+    "id": "46341",
+    "folderId": "46334",
+    "color": "#388c46",
+    "latex": "H_{eight}=20",
+    "slider": {
+     "hardMin": true,
+     "hardMax": true,
+     "min": "1",
+     "max": "20"
+    }
+   },
+   {
+    "type": "expression",
+    "id": "46352",
+    "folderId": "46334",
+    "color": "#c74440"
+   },
+   {
+    "type": "expression",
+    "id": "46337",
+    "color": "#000000"
+   },
+   {
+    "type": "folder",
+    "id": "46323",
+    "title": "Setup",
+    "collapsed": true
+   },
+   {
+    "type": "expression",
+    "id": "46327",
+    "folderId": "46323",
+    "color": "#c74440",
+    "latex": "s_{rect}\\left(p_{1},p_{2},n\\right)=\\left(\\left|p_{1}.x-p_{2}.x\\right|\\left|p_{1}.y-p_{2}.y\\right|\\right)\\left(\\left(\\frac{1}{\\left(p_{1}.x-p_{2}.x\\right)^{n}}\\right)\\left(x-\\frac{\\left(p_{1}.x+p_{2}.x\\right)}{2}\\right)^{n}+\\left(\\frac{1}{\\left(p_{1}.y-p_{2}.y\\right)^{n}}\\right)\\left(y-\\frac{\\left(p_{1}.y+p_{2}.y\\right)}{2}\\right)^{n}\\right)"
+   },
+   {
+    "type": "expression",
+    "id": "46331",
+    "folderId": "46323",
+    "color": "#000000",
+    "latex": "p_{1}=\\left[\\left(-7.75,H_{eight}\\cdot0.9\\right),\\left(-3.25,H_{eight}\\cdot0.9\\right),\\left(3.25,H_{eight}\\cdot0.9\\right),\\left(7.75,H_{eight}\\cdot0.9\\right)\\right]",
+    "hidden": true
+   },
+   {
+    "type": "expression",
+    "id": "46332",
+    "folderId": "46323",
+    "color": "#c74440",
+    "latex": "p_{2}=\\left[\\left(-6.25,H_{eight}\\cdot0.85\\right),\\left(-1.75,H_{eight}\\cdot0.85\\right),\\left(1.75,H_{eight}\\cdot0.85\\right),\\left(6.25,H_{eight}\\cdot0.85\\right)\\right]",
+    "hidden": true
+   },
+   {
+    "type": "expression",
+    "id": "46328",
+    "folderId": "46323",
+    "color": "#2d70b3",
+    "latex": "s_{rect}\\left(\\left[\\left(-7.75,H_{eight}\\cdot0.9\\right),\\left(-3.25,H_{eight}\\cdot0.9\\right),\\left(3.25,H_{eight}\\cdot0.9\\right),\\left(7.75,H_{eight}\\cdot0.9\\right)\\right],\\left[\\left(-6.25,H_{eight}\\cdot0.85\\right),\\left(-1.75,H_{eight}\\cdot0.85\\right),\\left(1.75,H_{eight}\\cdot0.85\\right),\\left(6.25,H_{eight}\\cdot0.85\\right)\\right],6\\right)\\le1",
+    "colorLatex": "c_{7}",
+    "fillOpacity": "1"
+   },
+   {
+    "type": "expression",
+    "id": "46342",
+    "folderId": "46323",
+    "color": "#6042a6",
+    "latex": "\\operatorname{polygon}\\left(\\left(p_{1}.x-\\left[0.85,0.85,-0.85,-0.85\\right],\\frac{p_{1}.y}{0.97}\\right),\\left(p_{1}.x-\\left[0.85,0.85,-0.85,-0.85\\right],0.97p_{2}.y\\right),\\left(p_{2}.x+\\left[0.85,0.85,-0.85,-0.85\\right],0.97p_{2}.y\\right),\\left(p_{2}.x+\\left[0.85,0.85,-0.85,-0.85\\right],\\frac{p_{1}.y}{0.97}\\right)\\right)",
+    "lines": false,
+    "colorLatex": "c_{7}",
+    "fillOpacity": "0",
+    "clickableInfo": {
+     "enabled": true,
+     "latex": "P_{age}\\to\\operatorname{index}"
+    }
+   },
+   {
+    "type": "expression",
+    "id": "46357",
+    "folderId": "46323",
+    "color": "#c74440",
+    "latex": "\\frac{\\left(p_{1}+p_{2}\\right)}{2}\\left[1\\right]",
+    "showLabel": true,
+    "label": "Home",
+    "hidden": true,
+    "labelSize": "1.5",
+    "suppressTextOutline": true,
+    "colorLatex": "c_{8a}"
+   },
+   {
+    "type": "expression",
+    "id": "46364",
+    "folderId": "46323",
+    "color": "#388c46",
+    "latex": "\\frac{\\left(p_{1}+p_{2}\\right)}{2}\\left[2\\right]",
+    "showLabel": true,
+    "label": "Work",
+    "hidden": true,
+    "labelSize": "1.5",
+    "suppressTextOutline": true,
+    "colorLatex": "c_{8b}"
+   },
+   {
+    "type": "expression",
+    "id": "46365",
+    "folderId": "46323",
+    "color": "#6042a6",
+    "latex": "\\frac{\\left(p_{1}+p_{2}\\right)}{2}\\left[3\\right]",
+    "showLabel": true,
+    "label": "Research",
+    "hidden": true,
+    "labelSize": "1.5",
+    "suppressTextOutline": true,
+    "colorLatex": "c_{8c}"
+   },
+   {
+    "type": "expression",
+    "id": "46366",
+    "folderId": "46323",
+    "color": "#000000",
+    "latex": "\\frac{\\left(p_{1}+p_{2}\\right)}{2}\\left[4\\right]",
+    "showLabel": true,
+    "label": "About",
+    "hidden": true,
+    "labelSize": "1.5",
+    "suppressTextOutline": true,
+    "colorLatex": "c_{8d}"
+   },
+   {
+    "type": "expression",
+    "id": "46363",
+    "folderId": "46323",
+    "color": "#2d70b3"
+   },
+   {
+    "type": "expression",
+    "id": "46356",
+    "folderId": "46323",
+    "color": "#000000"
+   },
+   {
+    "type": "expression",
+    "id": "46321",
+    "color": "#c74440"
+   }
+  ]
+ },
+ "includeFunctionParametersInRandomSeed": true,
+ "doNotMigrateMovablePointStyle": true,
+ "backmigrated": 15
+}
