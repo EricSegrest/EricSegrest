@@ -4,42 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Eric Segrest</title>
-  <meta name="description" content="Eric Segrest — applied & computational math at Caltech. Reaction-diffusion, self-replicating patterns, and interactive math.">
+  <meta name="description" content="Eric Segrest — applied & computational math at Caltech.">
   <link rel="stylesheet" href="style.css">
-  <!-- Demo key: fine for local testing only. Get your own at https://www.desmos.com/my-api and swap it in. -->
-  <script src="https://www.desmos.com/api/v1.12/calculator.js?apiKey=9e354f4fa4154085b6994efecc5790a5"></script>
+  <script src="https://www.desmos.com/api/v1.12/calculator.js?apiKey=YOUR_API_KEY"></script>
 </head>
 <body>
-  <!-- Always-visible essentials for people who won't explore -->
-  <header id="bar">
-    <a href="./" class="name">Eric Segrest</a>
-    <nav>
-      <a href="mailto:esegrest@caltech.edu">email</a>
-      <a href="resume.pdf">résumé</a>
-      <a href="plain.html">plain version</a>
-    </nav>
-  </header>
-
   <div id="calculator"></div>
-
-  <!-- Text panels: shown by the JS bridge when the Desmos page variable p matches data-page -->
-  <aside id="panel" hidden>
-    <section data-slug="research">
-      <h2>Research</h2>
-      <p>Self-replicating spatial patterns in Gray–Scott reaction-diffusion systems, Winfree Lab (WAVE Fellow, two summers).</p>
-    </section>
-    <section data-slug="projects">
-      <h2>Projects</h2>
-      <p>RD-Classify — classifying Gray–Scott concentration fields by pattern type.</p>
-    </section>
-    <section data-slug="about">
-      <h2>About</h2>
-      <p>ACM at Caltech. Previously EE at UCF.</p>
-    </section>
-  </aside>
-
+  <a id="plain" href="plain.html">plain version</a>
   <noscript><p class="noscript">This site runs on JavaScript + Desmos. See the <a href="plain.html">plain version</a>.</p></noscript>
-
   <script src="main.js"></script>
 </body>
 </html>
