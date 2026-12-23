@@ -12,7 +12,7 @@
   const view = document.getElementById('view');
   const calc = Desmos.GraphingCalculator(el, {
     expressions: false, settingsMenu: false, zoomButtons: false, lockViewport: true,
-    keypad: false, border: false, pointsOfInterest: false, trace: false, readonly: true,
+    keypad: false, border: false, pointsOfInterest: false, trace: false,
     showGrid: false, showXAxis: false, showYAxis: false,
   });
   window.calculator = calc;
@@ -168,14 +168,16 @@
   window.addEventListener('pointerdown', (e) => {
     if (exploring || onControl(e)) return;
     const [x, y] = toGraph(e);
-    if (figurePage() && Figures.near(x, y, 3.6)) t0 = performance.now();
+    if (figurePage() && Figures.near(x, y, 3.6)) { e.preventDefault(); t0 = performance.now(); }
     else if (page === 4 && el.clientWidth >= 900 && Figures.near(x, y, 3.2)) {
+      e.preventDefault();   // dragging the curves shouldn't select the text beside them
       const r = Figures.nextRatio(calc);
       const c = document.getElementById('about-ratio'); if (c) c.textContent = r;
     }
   });
 
   // ---------- explore: show the graph itself, with its equations ----------
+  // The API has no read-only list, so any edit made here is undone on the way back.
   let exploring = false;
   let saved = null;
   function explore(on) {
@@ -184,8 +186,8 @@
     document.body.classList.toggle('exploring', on);
     Figures.pointer(null);
     calc.updateSettings(on
-      ? { expressions: true, readonly: true, expressionsCollapsed: false, lockViewport: false, zoomButtons: true }
-      : { expressions: false, readonly: false, lockViewport: true, zoomButtons: false });
+      ? { expressions: true, expressionsCollapsed: false, lockViewport: false, zoomButtons: true }
+      : { expressions: false, lockViewport: true, zoomButtons: false });
     if (!on) {
       // if a visitor edited the nav graph, put it back as it was
       const now = JSON.stringify(calc.getState().expressions.list.filter(e => !String(e.id).startsWith('fig_')));
