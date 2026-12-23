@@ -44,25 +44,37 @@
     const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--navH')) || 80;
     const wide = w >= 900;
     document.body.classList.toggle('wide', wide);
-    Figures.spots(calc, page === 1 || (page === 3 && wide));
-    if (page === 1) {
-      if (wide) {
+    if (wide) {
+      Figures.spots(calc, page === 1 || page === 3);
+      figVisible = true;
+      if (page === 1) {
         // right of the hero text; the four daughter spots span about ±3.4 F_s
         const cx = 0.5 * HALF_WIDTH, avail = Math.min(px2u(w * 0.22), px2u((h - top) * 0.42));
         Figures.place(calc, cx, px2y(top + (h - top) * 0.46), avail / 3.4);
-      } else {
-        const figH = Math.round(Math.min(h * 0.36, w * 0.9));
-        document.documentElement.style.setProperty('--figH', `${figH}px`);
-        Figures.place(calc, 0, px2y(top + figH / 2), Math.min(px2u(figH * 0.5), px2u(w * 0.45)) / 3.4);
+      } else if (page === 3) {
+        const cx = 0.6 * HALF_WIDTH, avail = Math.min(px2u(w * 0.17), px2u((h - top) * 0.36));
+        Figures.place(calc, cx, px2y(top + (h - top) * 0.42), avail / 3.4);
+      } else if (page === 4) {
+        const cx = 0.6 * HALF_WIDTH, r = Math.min(px2u(w * 0.12), px2u((h - top) * 0.32));
+        Figures.place(calc, cx, px2y(top + (h - top) * 0.45), r / 2.6);
       }
-    } else if (page === 3 && wide) {
-      const cx = 0.6 * HALF_WIDTH, avail = Math.min(px2u(w * 0.17), px2u((h - top) * 0.36));
-      Figures.place(calc, cx, px2y(top + (h - top) * 0.42), avail / 3.4);
-    } else if (page === 4) {
-      const cx = 0.6 * HALF_WIDTH, r = Math.min(px2u(w * 0.12), px2u((h - top) * 0.32));
-      Figures.place(calc, cx, px2y(top + (h - top) * 0.45), r / 2.6);
+      return;
     }
+    // Narrow screens: the figure sits above the page's first lines and scrolls away with them.
+    const figH = Math.round(Math.min(h * 0.36, w * 0.9));
+    document.documentElement.style.setProperty('--figH', `${figH}px`);
+    const cy = top + figH / 2 - view.scrollTop;
+    figVisible = cy > top + figH * 0.4;          // hidden once its top would reach the nav
+    Figures.spots(calc, (page === 1 || page === 3) && figVisible);
+    const size = Math.min(px2u(figH * 0.5), px2u(w * 0.45));
+    Figures.place(calc, 0, px2y(cy), page === 4 ? size * 0.85 / 2.6 : size / 3.4);
   }
+  let figVisible = true, scrollQueued = false;
+  view.addEventListener('scroll', () => {
+    if (el.clientWidth >= 900 || scrollQueued || exploring) return;
+    scrollQueued = true;
+    requestAnimationFrame(() => { scrollQueued = false; placeFigure(); });
+  }, { passive: true });
 
   // ---------- pages ----------
   function show(n, anchor) {
@@ -139,22 +151,23 @@
     const dt = last ? Math.min(now - last, 200) : 0;
     last = now;
     if (page !== 1 && page !== 3 && page !== 4) return;
-    const T = reduceMotion ? 0.62 : ((now - t0) % PERIOD) / PERIOD;
-    if (!reduceMotion) aboutPhase = (aboutPhase + dt / 24000) % 1;
-    Figures.frame(calc, page === 4 ? aboutPhase : T, page, el.clientWidth >= 900);
+    const period = reduceMotion ? PERIOD * 3 : PERIOD;          // reduced motion: slower, not frozen
+    const T = ((now - t0) % period) / period;
+    aboutPhase = (aboutPhase + dt / (reduceMotion ? 72000 : 24000)) % 1;
+    Figures.frame(calc, page === 4 ? aboutPhase : T, page, figVisible);
   }
 
   // ---------- pointer: the figures answer the cursor ----------
   // Move near the spot to feed it a fifth spot; click it to start a new division.
   // On About, drag across the curves to turn their phase; click for the next frequency ratio.
   const toGraph = (e) => [(e.clientX / el.clientWidth * 2 - 1) * HALF_WIDTH, px2y(e.clientY)];
-  const figurePage = () => page === 1 || (page === 3 && el.clientWidth >= 900);
+  const figurePage = () => (page === 1 || page === 3) && figVisible;
   const onControl = (e) => e.target.closest && e.target.closest('a, button, input, .card, .chip');
   let lastX = null;
   window.addEventListener('pointermove', (e) => {
     if (exploring) return;
     const [x, y] = toGraph(e);
-    const over = !onControl(e) && ((figurePage() && Figures.near(x, y, 3.6)) || (page === 4 && el.clientWidth >= 900 && Figures.near(x, y, 3.2)));
+    const over = !onControl(e) && ((figurePage() && Figures.near(x, y, 3.6)) || (page === 4 && figVisible && Figures.near(x, y, 3.2)));
     document.body.classList.toggle('over-fig', over);
     if (figurePage()) Figures.pointer(x, y);
     else if (page === 4 && Figures.near(x, y, 3.2)) {
@@ -169,7 +182,7 @@
     if (exploring || onControl(e)) return;
     const [x, y] = toGraph(e);
     if (figurePage() && Figures.near(x, y, 3.6)) { e.preventDefault(); t0 = performance.now(); }
-    else if (page === 4 && el.clientWidth >= 900 && Figures.near(x, y, 3.2)) {
+    else if (page === 4 && figVisible && Figures.near(x, y, 3.2)) {
       e.preventDefault();   // dragging the curves shouldn't select the text beside them
       const r = Figures.nextRatio(calc);
       const c = document.getElementById('about-ratio'); if (c) c.textContent = r;
