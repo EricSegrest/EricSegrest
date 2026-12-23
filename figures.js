@@ -89,7 +89,14 @@ window.Figures = (function () {
   }
 
   const nums = (ps, c, off) => `\\left[${ps.map(p => (p[c] + off).toFixed(3)).join(',')}\\right]`;
+  // Pieces above clipY (graph units) are dropped, so on phones the spot slides under the nav as the page scrolls.
+  let clipY = Infinity;
+  function clip(y) { clipY = y == null ? Infinity : y; }
   function setLevel(calc, k, A, B) {
+    if (clipY < Infinity) {
+      const keep = A.map((p, i) => p[1] + Fy < clipY && B[i][1] + Fy < clipY);
+      A = A.filter((_, i) => keep[i]); B = B.filter((_, i) => keep[i]);
+    }
     calc.setExpressions([
       { id: `fig_qxa${k}`, latex: `Q_{xa${k}}=${nums(A, 0, Fx)}` },
       { id: `fig_qya${k}`, latex: `Q_{ya${k}}=${nums(A, 1, Fy)}` },
@@ -105,7 +112,8 @@ window.Figures = (function () {
     calc.setExpression({ id: 'fig_T', latex: `T_{m}=${T.toFixed(4)}` });
     Pa += (Pt - Pa) * 0.18;
     if (on) drawSpots(calc, T);
-    const a = page === 4 && aboutVisible ? 1 : 0;
+    // aboutVisible: true/false, or a number in [0, 1] that fades the curves near the nav
+    const a = page === 4 ? Math.round(Number(aboutVisible) * 20) / 20 : 0;
     if (a !== lastAbout) {
       lastAbout = a;
       calc.setExpression({ id: 'fig_L1', lineOpacity: String(0.85 * a) });
@@ -145,5 +153,5 @@ window.Figures = (function () {
     calc.setExpression({ id: 'fig_Fs', latex: `F_{s}=${s.toFixed(3)}` });
   }
 
-  return { add, frame, place, spots, pointer, near, nextRatio, _contours: contours };
+  return { add, frame, place, spots, pointer, near, nextRatio, clip, _contours: contours };
 })();

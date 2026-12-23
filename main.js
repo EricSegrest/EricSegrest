@@ -46,6 +46,7 @@
     document.body.classList.toggle('wide', wide);
     if (wide) {
       Figures.spots(calc, page === 1 || page === 3);
+      Figures.clip(null);
       figVisible = true;
       if (page === 1) {
         // right of the hero text; the four daughter spots span about ±3.4 F_s
@@ -60,14 +61,21 @@
       }
       return;
     }
-    // Narrow screens: the figure sits above the page's first lines and scrolls away with them.
+    // Narrow screens: the figure sits above the page's first lines and scrolls away with them, under the nav.
     const figH = Math.round(Math.min(h * 0.36, w * 0.9));
     document.documentElement.style.setProperty('--figH', `${figH}px`);
     const cy = top + figH / 2 - view.scrollTop;
-    figVisible = cy > top + figH * 0.4;          // hidden once its top would reach the nav
-    Figures.spots(calc, (page === 1 || page === 3) && figVisible);
     const size = Math.min(px2u(figH * 0.5), px2u(w * 0.45));
-    Figures.place(calc, 0, px2y(cy), page === 4 ? size * 0.85 / 2.6 : size / 3.4);
+    Figures.clip(px2y(top - 6));
+    if (page === 4) {
+      // the curves fade out as their top edge meets the nav
+      const pxExtent = size * 0.7 / px2u(1);   // half-height of the curves in px
+      figVisible = Math.max(0, Math.min(1, (cy - pxExtent - top) / 40));
+    } else {
+      figVisible = cy > top - figH * 0.4;         // still partly below the nav
+    }
+    Figures.spots(calc, (page === 1 || page === 3) && figVisible > 0);
+    Figures.place(calc, 0, px2y(cy), page === 4 ? size * 0.7 / 2.6 : size / 3.4);
   }
   let figVisible = true, scrollQueued = false;
   view.addEventListener('scroll', () => {
