@@ -39,13 +39,14 @@
   const px2y = (py) => H - (py / el.clientHeight) * 2 * H;     // screen y (px from top) → graph y
   const px2u = (p) => p / el.clientWidth * 2 * HALF_WIDTH;      // screen length → graph units
 
+  const MODES = { 1: 'spot', 3: 'spiral', 4: 'curves' };
   function placeFigure() {
     const w = el.clientWidth, h = el.clientHeight;
     const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--navH')) || 80;
     const wide = w >= 900;
     document.body.classList.toggle('wide', wide);
+    Figures.setMode(calc, MODES[page] || null);
     if (wide) {
-      Figures.spots(calc, page === 1 || page === 3);
       Figures.clip(null);
       figVisible = true;
       if (page === 1) {
@@ -53,8 +54,9 @@
         const cx = 0.5 * HALF_WIDTH, avail = Math.min(px2u(w * 0.22), px2u((h - top) * 0.42));
         Figures.place(calc, cx, px2y(top + (h - top) * 0.46), avail / 3.4);
       } else if (page === 3) {
-        const cx = 0.6 * HALF_WIDTH, avail = Math.min(px2u(w * 0.17), px2u((h - top) * 0.36));
-        Figures.place(calc, cx, px2y(top + (h - top) * 0.42), avail / 3.4);
+        // the spiral pair is clipped to a disc of radius 3 F_s
+        const cx = 0.62 * HALF_WIDTH, avail = Math.min(px2u(w * 0.16), px2u((h - top) * 0.36));
+        Figures.place(calc, cx, px2y(top + (h - top) * 0.42), avail / 3.0);
       } else if (page === 4) {
         const cx = 0.6 * HALF_WIDTH, r = Math.min(px2u(w * 0.12), px2u((h - top) * 0.32));
         Figures.place(calc, cx, px2y(top + (h - top) * 0.45), r / 2.6);
@@ -74,8 +76,8 @@
     } else {
       figVisible = cy > top - figH * 0.4;         // still partly below the nav
     }
-    Figures.spots(calc, (page === 1 || page === 3) && figVisible > 0);
-    Figures.place(calc, 0, px2y(cy), page === 4 ? size * 0.7 / 2.6 : size / 3.4);
+    if (!figVisible) Figures.setMode(calc, null);
+    Figures.place(calc, 0, px2y(cy), page === 4 ? size * 0.7 / 2.6 : page === 3 ? size * 0.95 / 3.0 : size / 3.4);
   }
   let figVisible = true, scrollQueued = false;
   view.addEventListener('scroll', () => {
@@ -104,20 +106,20 @@
     const slug = ALIASES[h] || h;
     const i = PAGES.indexOf(slug);
     const n = i < 0 ? 1 : i + 1;
-    if (n !== page) { pendingAnchor = ALIASES[h] ? h : null; setPage(n); }
-    else show(n, ALIASES[h] ? h : null);
+    if (n !== page) setPage(n);   // the nav graph follows
+    show(n, ALIASES[h] ? h : null);
   }
-  let pendingAnchor = null;
   window.addEventListener('hashchange', fromHash);
 
   // page (Desmos) → view and URL
+  let helper = null;
   function watchPage() {
-    const helper = calc.HelperExpression({ latex: 'P_{age}' });
+    if (helper) helper.unobserve('numericValue');
+    helper = calc.HelperExpression({ latex: 'P_{age}' });
     helper.observe('numericValue', () => {
       const n = Math.round(helper.numericValue);
       if (!(n >= 1 && n <= 4)) return;
-      if (n !== page || pendingAnchor) show(n, pendingAnchor);
-      pendingAnchor = null;
+      if (n !== page && !exploring) show(n);
       const slug = PAGES[n - 1], h = location.hash.slice(1);
       if ((ALIASES[h] || h || 'home') !== slug) history.pushState(null, '', '#' + slug);
     });
@@ -152,75 +154,70 @@
   }
 
   // ---------- animation ----------
-  let last = 0, t0 = 0, aboutPhase = 0;
+  let last = 0;
+  Figures.setSpeed(reduceMotion ? 1 / 3 : 1);   // reduced motion: slower, not frozen
   function loop(now) {
     requestAnimationFrame(loop);
     if (document.hidden || now - last < 40) return;   // ~25 fps
     const dt = last ? Math.min(now - last, 200) : 0;
     last = now;
-    if (page !== 1 && page !== 3 && page !== 4) return;
-    const period = reduceMotion ? PERIOD * 3 : PERIOD;          // reduced motion: slower, not frozen
-    const T = ((now - t0) % period) / period;
-    aboutPhase = (aboutPhase + dt / (reduceMotion ? 72000 : 24000)) % 1;
-    Figures.frame(calc, page === 4 ? aboutPhase : T, page, figVisible);
+    if (MODES[page]) Figures.frame(calc, dt, exploring || figVisible);
   }
 
   // ---------- pointer: the figures answer the cursor ----------
-  // Move near the spot to feed it a fifth spot; click it to start a new division.
-  // On About, drag across the curves to turn their phase; click for the next frequency ratio.
+  // Home: a fifth spot follows the cursor; a tap starts a new division.
+  // Research: the nearer spiral core follows the cursor; a tap turns the waves the other way.
+  // About: the curves part around the cursor; a tap picks the next frequency ratio.
   const toGraph = (e) => [(e.clientX / el.clientWidth * 2 - 1) * HALF_WIDTH, px2y(e.clientY)];
-  const figurePage = () => (page === 1 || page === 3) && figVisible;
   const onControl = (e) => e.target.closest && e.target.closest('a, button, input, .card, .chip');
-  let lastX = null;
+  const REACH = { 1: 3.6, 3: 3.1, 4: 3.0 };
+  const onFigure = (x, y) => MODES[page] && figVisible && Figures.near(x, y, REACH[page]);
   window.addEventListener('pointermove', (e) => {
     if (exploring) return;
     const [x, y] = toGraph(e);
-    const over = !onControl(e) && ((figurePage() && Figures.near(x, y, 3.6)) || (page === 4 && figVisible && Figures.near(x, y, 3.2)));
-    document.body.classList.toggle('over-fig', over);
-    if (figurePage()) Figures.pointer(x, y);
-    else if (page === 4 && Figures.near(x, y, 3.2)) {
-      if (lastX != null) aboutPhase = (aboutPhase + (x - lastX) * 0.04 + 1) % 1;
-      lastX = x;
-      return;
-    }
-    lastX = null;
+    document.body.classList.toggle('over-fig', !onControl(e) && !!onFigure(x, y));
+    if (MODES[page] && figVisible) Figures.pointer(x, y); else Figures.pointer(null);
   }, { passive: true });
-  document.addEventListener('pointerleave', () => { Figures.pointer(null); lastX = null; });
+  document.addEventListener('pointerleave', () => Figures.pointer(null));
   window.addEventListener('pointerdown', (e) => {
     if (exploring || onControl(e)) return;
     const [x, y] = toGraph(e);
-    if (figurePage() && Figures.near(x, y, 3.6)) { e.preventDefault(); t0 = performance.now(); }
-    else if (page === 4 && figVisible && Figures.near(x, y, 3.2)) {
-      e.preventDefault();   // dragging the curves shouldn't select the text beside them
-      const r = Figures.nextRatio(calc);
-      const c = document.getElementById('about-ratio'); if (c) c.textContent = r;
-    }
+    if (!onFigure(x, y)) return;
+    e.preventDefault();   // pressing on a figure shouldn't start selecting the text beside it
+    const r = Figures.tap(calc);
+    const c = document.getElementById('about-ratio'); if (r && c) c.textContent = r;
   });
 
   // ---------- explore: show the graph itself, with its equations ----------
   // The API has no read-only list, so any edit made here is undone on the way back.
-  let exploring = false;
-  let saved = null;
+  let exploring = false, saved = null;
+  // the nav graph as visitors can change it: everything but the live figures and the two values this page sets
+  const OURS = new Set(['46336', '46341']);
+  const navPart = (st) => JSON.stringify(st.expressions.list.filter(e => !String(e.id).startsWith('fig_') && !OURS.has(String(e.id))));
   function explore(on) {
+    if (on === exploring) return;
     exploring = on;
-    if (on) saved = JSON.stringify(calc.getState().expressions.list.filter(e => !String(e.id).startsWith('fig_')));
     document.body.classList.toggle('exploring', on);
+    document.body.classList.remove('over-fig');
     Figures.pointer(null);
+    if (on) saved = calc.getState();
     calc.updateSettings(on
       ? { expressions: true, expressionsCollapsed: false, lockViewport: false, zoomButtons: true }
       : { expressions: false, lockViewport: true, zoomButtons: false });
-    if (!on) {
-      // if a visitor edited the nav graph, put it back as it was
-      const now = JSON.stringify(calc.getState().expressions.list.filter(e => !String(e.id).startsWith('fig_')));
-      if (saved && now !== saved) {
-        const st = calc.getState();
-        const figs = st.expressions.list.filter(e => String(e.id).startsWith('fig_'));
-        st.expressions.list = JSON.parse(saved).concat(figs);
-        calc.setState(st, { allowUndo: false });
-        setPage(page);
-      }
-      fit(); show(page);
+    if (on) return;
+    // A visitor may have edited the graph; if so, put back the graph as it was. setState drops helper
+    // expressions, so the page watcher is made again afterwards.
+    const v = helper && Math.round(helper.numericValue);
+    const n = v >= 1 && v <= 4 ? v : page;   // the page the visitor clicked to in the graph, if any
+    if (saved && navPart(calc.getState()) !== navPart(saved)) {
+      calc.setState(saved, { allowUndo: false });
+      watchPage();
     }
+    setPage(n);
+    fit();
+    show(n);
+    const slug = PAGES[n - 1], h = location.hash.slice(1);
+    if ((ALIASES[h] || h || 'home') !== slug) history.replaceState(null, '', '#' + slug);
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-explore]');
@@ -235,8 +232,8 @@
   fetch('graph/state.json', { cache: 'no-cache' })
     .then(r => r.json())
     .then(state => {
+      state.expressions.list.push(...Figures.expressions());   // one folder, after the nav graph's own
       calc.setState(state);
-      Figures.add(calc);
       const h = location.hash.slice(1);
       const slug = ALIASES[h] || h;
       const n = Math.max(1, PAGES.indexOf(slug) + 1);

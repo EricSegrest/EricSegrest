@@ -114,3 +114,4 @@ body.exploring #explore-bar .btn { flex: none; }
   .page[data-page="research"], .page[data-page="about"] { margin: 0 auto; }
 }
 @media (prefers-reduced-motion: reduce) { .card, .btn { transition: none; } .card:hover { transform: none; } }
+.project-links { margin-top: 14px; }

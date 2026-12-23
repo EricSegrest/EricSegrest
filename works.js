@@ -28,9 +28,6 @@ window.WORKS = [
   { title: 'Tessellation', kind: 'art', img: 'img/7qrmxogzdy.jpg', url: G('7qrmxogzdy') },
   { title: 'Shapes', kind: 'art', img: 'img/pxphnqku3s.jpg', url: G('pxphnqku3s') },
   { title: 'The Art of Math', kind: 'art', img: 'img/h35c10v3yg.jpg', url: G('h35c10v3yg') },
-  { title: 'RD-Classify', kind: 'code', year: 2026, url: 'https://github.com/EricSegrest/rdclassify',
-    note: 'Pattern metrics and Pearson classes for Gray-Scott frames',
-    code: ['<b>extract_features</b>(frame)', '  .dominant_frequency', '  .anisotropy', '  .minkowski', '<b>classify</b>(frame) → α β γ δ ε θ ν'] },
 ];
 window.KINDS = [
   { id: 'all', label: 'All' },
