@@ -12,7 +12,7 @@
   const view = document.getElementById('view');
   const calc = Desmos.GraphingCalculator(el, {
     expressions: false, settingsMenu: false, zoomButtons: false, lockViewport: true,
-    keypad: false, border: false, pointsOfInterest: false, trace: false,
+    keypad: false, border: false, pointsOfInterest: false, trace: false, readonly: true,
     showGrid: false, showXAxis: false, showYAxis: false,
   });
   window.calculator = calc;
@@ -177,14 +177,27 @@
 
   // ---------- explore: show the graph itself, with its equations ----------
   let exploring = false;
+  let saved = null;
   function explore(on) {
     exploring = on;
+    if (on) saved = JSON.stringify(calc.getState().expressions.list.filter(e => !String(e.id).startsWith('fig_')));
     document.body.classList.toggle('exploring', on);
     Figures.pointer(null);
     calc.updateSettings(on
       ? { expressions: true, readonly: true, expressionsCollapsed: false, lockViewport: false, zoomButtons: true }
       : { expressions: false, readonly: false, lockViewport: true, zoomButtons: false });
-    if (!on) { fit(); show(page); }
+    if (!on) {
+      // if a visitor edited the nav graph, put it back as it was
+      const now = JSON.stringify(calc.getState().expressions.list.filter(e => !String(e.id).startsWith('fig_')));
+      if (saved && now !== saved) {
+        const st = calc.getState();
+        const figs = st.expressions.list.filter(e => String(e.id).startsWith('fig_'));
+        st.expressions.list = JSON.parse(saved).concat(figs);
+        calc.setState(st, { allowUndo: false });
+        setPage(page);
+      }
+      fit(); show(page);
+    }
   }
   document.addEventListener('click', (e) => {
     const b = e.target.closest && e.target.closest('[data-explore]');
