@@ -1,47 +1,162 @@
 // Loads the Desmos UI from graph/state.json and bridges it to the page.
-// To update the graph: open it on desmos.com, run  copy(JSON.stringify(Calc.getState()))
+// To update the nav graph: open it on desmos.com, run  copy(JSON.stringify(Calc.getState()))
 // in the browser console, and paste the result into graph/state.json.
+(function () {
+  const PAGES = ['home', 'work', 'research', 'about'];   // P_age = 1..4
+  const ALIASES = { publications: 'research' };           // #publications opens Research and scrolls to the list
+  const HALF_WIDTH = 10;                                 // graph spans x ∈ [-10, 10]
+  const PERIOD = 9000;                                   // ms per division cycle on Home
+  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const PAGES = ['home', 'work', 'research', 'about'];   // P_age = 1..4
-const HALF_WIDTH = 10;                                 // graph spans x ∈ [-10, 10]
-
-const el = document.getElementById('calculator');
-const calc = Desmos.GraphingCalculator(el, {
-  expressions: false, settingsMenu: false, zoomButtons: false, lockViewport: true,
-  keypad: false, border: false, pointsOfInterest: false, trace: false,
-  showGrid: false, showXAxis: false, showYAxis: false,
-});
-
-// Keep 1:1 scale: y ∈ [-H, H] with H = 10 · height/width
-function fit() {
-  const H = HALF_WIDTH * el.clientHeight / el.clientWidth;
-  calc.setExpression({ id: '46341', latex: `H_{eight}=${H.toFixed(4)}`, sliderBounds: { min: '0', max: '100' } });
-  calc.setMathBounds({ left: -HALF_WIDTH, right: HALF_WIDTH, bottom: -H, top: H });
-}
-
-// URL -> P_age (deep links, back/forward)
-function fromHash() {
-  const i = PAGES.indexOf(location.hash.slice(1));
-  calc.setExpression({ id: '46336', latex: `P_{age}=${i < 0 ? 1 : i + 1}` });
-}
-window.addEventListener('popstate', fromHash);
-
-// P_age (Desmos) -> URL
-let page;
-function watchPage() {
-  page = calc.HelperExpression({ latex: 'P_{age}' });
-  page.observe('numericValue', () => {
-    const slug = PAGES[Math.round(page.numericValue) - 1];
-    if (slug && location.hash.slice(1) !== slug) history.pushState(null, '', '#' + slug);
+  const el = document.getElementById('calculator');
+  const view = document.getElementById('view');
+  const calc = Desmos.GraphingCalculator(el, {
+    expressions: false, settingsMenu: false, zoomButtons: false, lockViewport: true,
+    keypad: false, border: false, pointsOfInterest: false, trace: false,
+    showGrid: false, showXAxis: false, showYAxis: false,
   });
-}
+  window.calculator = calc;
 
-fetch('graph/state.json', { cache: 'no-cache' })
-  .then(r => r.json())
-  .then(state => {
-    calc.setState(state);
-    watchPage();   // helpers must be created after setState
-    fit();
-    fromHash();
-    window.addEventListener('resize', fit);
-  });
+  let page = 0, H = 10;
+
+  // ---------- layout ----------
+  function fit() {
+    const w = el.clientWidth, h = el.clientHeight;
+    H = HALF_WIDTH * h / w;  // keep 1:1 scale: y ∈ [-H, H]
+    calc.setExpression({ id: '46341', latex: `H_{eight}=${H.toFixed(4)}`, sliderBounds: { min: '0', max: '100' } });
+    calc.setMathBounds({ left: -HALF_WIDTH, right: HALF_WIDTH, bottom: -H, top: H });
+
+    // nav labels shrink on phones
+    const size = w < 520 ? '0.95' : w < 760 ? '1.2' : '1.5';
+    ['46357', '46364', '46365', '46366'].forEach(id => calc.setExpression({ id, labelSize: size }));
+
+    // the nav pills end at y = 0.97·0.85·H; content starts just under them
+    const navPx = (1 - 0.97 * 0.85) / 2 * h;
+    document.documentElement.style.setProperty('--navH', `${Math.round(navPx + 22)}px`);
+    placeFigure();
+  }
+
+  const px2y = (py) => H - (py / el.clientHeight) * 2 * H;     // screen y (px from top) → graph y
+  const px2u = (p) => p / el.clientWidth * 2 * HALF_WIDTH;      // screen length → graph units
+
+  function placeFigure() {
+    const w = el.clientWidth, h = el.clientHeight;
+    const top = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--navH')) || 80;
+    const wide = w >= 900;
+    document.body.classList.toggle('wide', wide);
+    Figures.spots(calc, page === 1 || (page === 3 && wide));
+    if (page === 1) {
+      if (wide) {
+        // right of the hero text; the four daughter spots span about ±3.4 F_s
+        const cx = 0.5 * HALF_WIDTH, avail = Math.min(px2u(w * 0.22), px2u((h - top) * 0.42));
+        Figures.place(calc, cx, px2y(top + (h - top) * 0.46), avail / 3.4);
+      } else {
+        const figH = Math.round(Math.min(h * 0.36, w * 0.9));
+        document.documentElement.style.setProperty('--figH', `${figH}px`);
+        Figures.place(calc, 0, px2y(top + figH / 2), Math.min(px2u(figH * 0.5), px2u(w * 0.45)) / 3.4);
+      }
+    } else if (page === 3 && wide) {
+      const cx = 0.6 * HALF_WIDTH, avail = Math.min(px2u(w * 0.17), px2u((h - top) * 0.36));
+      Figures.place(calc, cx, px2y(top + (h - top) * 0.42), avail / 3.4);
+    } else if (page === 4) {
+      const cx = 0.62 * HALF_WIDTH, r = Math.min(px2u(w * 0.15), px2u((h - top) * 0.36));
+      Figures.place(calc, cx, px2y(top + (h - top) * 0.45), r / 2.6);
+    }
+  }
+
+  // ---------- pages ----------
+  function show(n, anchor) {
+    page = n;
+    const slug = PAGES[n - 1];
+    document.body.dataset.page = slug;
+    document.querySelectorAll('.page').forEach(s => { s.hidden = s.dataset.page !== slug; });
+    document.title = n === 1 ? 'Eric Segrest' : `${slug[0].toUpperCase() + slug.slice(1)} · Eric Segrest`;
+    placeFigure();
+    const target = anchor && document.getElementById(anchor);
+    if (target) view.scrollTop = target.offsetTop - 12; else view.scrollTop = 0;
+  }
+
+  function setPage(n) { calc.setExpression({ id: '46336', latex: `P_{age}=${n}` }); }
+
+  // URL → page (deep links, back/forward, in-page buttons)
+  function fromHash() {
+    const h = location.hash.slice(1);
+    const slug = ALIASES[h] || h;
+    const i = PAGES.indexOf(slug);
+    const n = i < 0 ? 1 : i + 1;
+    if (n !== page) { pendingAnchor = ALIASES[h] ? h : null; setPage(n); }
+    else show(n, ALIASES[h] ? h : null);
+  }
+  let pendingAnchor = null;
+  window.addEventListener('hashchange', fromHash);
+
+  // page (Desmos) → view and URL
+  function watchPage() {
+    const helper = calc.HelperExpression({ latex: 'P_{age}' });
+    helper.observe('numericValue', () => {
+      const n = Math.round(helper.numericValue);
+      if (!(n >= 1 && n <= 4)) return;
+      if (n !== page || pendingAnchor) show(n, pendingAnchor);
+      pendingAnchor = null;
+      const slug = PAGES[n - 1], h = location.hash.slice(1);
+      if ((ALIASES[h] || h || 'home') !== slug) history.pushState(null, '', '#' + slug);
+    });
+  }
+
+  // ---------- gallery ----------
+  function renderWorks() {
+    const works = window.WORKS || [], kinds = window.KINDS || [];
+    const bar = document.querySelector('.filters'), grid = document.getElementById('works');
+    const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const count = (k) => k === 'all' ? works.length : works.filter(w => w.kind === k).length;
+    const used = kinds.filter(k => count(k.id) > 0);
+    let current = 'all';
+    bar.innerHTML = used.map(k => `<button class="chip" role="tab" data-k="${k.id}" aria-selected="${k.id === 'all'}">${esc(k.label)}<span class="n">${count(k.id)}</span></button>`).join('');
+    function draw() {
+      const list = works.filter(w => current === 'all' || w.kind === current);
+      grid.innerHTML = list.map(w => `
+        <a class="card" href="${esc(w.url)}" target="_blank" rel="noopener">
+          ${w.img ? `<div class="img"><img src="${esc(w.img)}" alt="${esc(w.title)}" loading="lazy"></div>`
+                  : `<div class="img code">${(w.code || []).map(l => `<div>${l}</div>`).join('')}</div>`}
+          <div class="txt"><span class="t">${esc(w.title)}</span><span class="go" aria-hidden="true">↗</span>
+          <span class="k">${esc(w.note || (kinds.find(k => k.id === w.kind) || {}).label || '')}</span><span class="y">${esc(w.year || '')}</span></div>
+        </a>`).join('') || '<p class="empty">Nothing here yet.</p>';
+    }
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('.chip'); if (!b) return;
+      current = b.dataset.k;
+      bar.querySelectorAll('.chip').forEach(c => c.setAttribute('aria-selected', String(c === b)));
+      draw();
+    });
+    draw();
+  }
+
+  // ---------- animation ----------
+  let last = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (document.hidden || now - last < 40) return;   // ~25 fps
+    last = now;
+    if (page !== 1 && page !== 3 && page !== 4) return;
+    const T = reduceMotion ? 0.62 : (now % PERIOD) / PERIOD;
+    Figures.frame(calc, page === 4 ? (now % 24000) / 24000 * (reduceMotion ? 0 : 1) : T, page, el.clientWidth >= 900);
+  }
+
+  // ---------- boot ----------
+  renderWorks();
+  fetch('graph/state.json', { cache: 'no-cache' })
+    .then(r => r.json())
+    .then(state => {
+      calc.setState(state);
+      Figures.add(calc);
+      const h = location.hash.slice(1);
+      const slug = ALIASES[h] || h;
+      const n = Math.max(1, PAGES.indexOf(slug) + 1);
+      setPage(n);                       // set the page before watching it, so the first observation matches
+      fit();
+      show(n, ALIASES[h] ? h : null);
+      watchPage();   // helpers must be created after setState
+      window.addEventListener('resize', fit);
+      requestAnimationFrame(loop);
+    });
+})();

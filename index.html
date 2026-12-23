@@ -4,14 +4,135 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Eric Segrest</title>
-  <meta name="description" content="Eric Segrest — applied & computational math at Caltech.">
+  <meta name="description" content="Eric Segrest: applied math at Caltech. Reaction-diffusion research, ultrafast chemistry, and mathematical art in Desmos.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="https://www.desmos.com/api/v1.12/calculator.js?apiKey=9e354f4fa4154085b6994efecc5790a5"></script>
 </head>
-<body>
-  <div id="calculator"></div>
-  <a id="plain" href="plain.html">plain version</a>
-  <noscript><p class="noscript">This site runs on JavaScript + Desmos. See the <a href="plain.html">plain version</a>.</p></noscript>
+<body data-page="home">
+  <!-- The whole interface is one Desmos graph: the nav and the figures are drawn by it. -->
+  <div id="calculator" aria-hidden="true"></div>
+
+  <main id="view">
+    <!-- HOME -->
+    <section class="page" data-page="home">
+      <div class="hero">
+        <h1>Eric Segrest</h1>
+        <p class="lede">Applied math at Caltech. I study how patterns form and copy themselves, in chemistry and in code, and I draw with equations.</p>
+        <div class="actions">
+          <a class="btn primary" href="#work">Selected work</a>
+          <a class="btn" href="#publications">Publications</a>
+          <a class="btn" href="#about">About me</a>
+        </div>
+        <p class="links">
+          <a href="resume.pdf">Résumé</a>
+          <a href="https://github.com/EricSegrest">GitHub</a>
+          <a href="mailto:esegrest@caltech.edu">esegrest@caltech.edu</a>
+          <a class="quiet" href="plain.html">Plain version</a>
+        </p>
+      </div>
+      <p class="caption" id="fig-caption">The figure is live: one spot of a reaction-diffusion pattern grows and divides, like the self-replicating patterns I study in the Winfree Lab.</p>
+    </section>
+
+    <!-- WORK -->
+    <section class="page" data-page="work" hidden>
+      <header class="head">
+        <h2>Work</h2>
+        <p>Graphs, simulations and code. Each card opens the live graph or the repository.</p>
+      </header>
+      <div class="filters" role="tablist" aria-label="Filter work"></div>
+      <div class="grid" id="works"></div>
+    </section>
+
+    <!-- RESEARCH -->
+    <section class="page" data-page="research" hidden>
+      <header class="head">
+        <h2>Research</h2>
+        <p>Pattern formation in chemical reaction networks, and ultrafast chemistry at surfaces.</p>
+      </header>
+
+      <article class="project">
+        <div class="meta"><span>Caltech · Winfree Lab</span><span>2025–2026</span></div>
+        <h3>Self-replicating reaction-diffusion patterns</h3>
+        <p>As a WAVE Fellow for two summers, I used VisualPDE, Python and JAX with the lab's indexed chemical reaction network (iCRN) package to run parameter sweeps on self-replication in reaction-diffusion systems. Building on replication seen for simple spots, I asked whether the same mechanisms could copy a far more complex pattern: an American flag embedded in a larger spot.</p>
+        <p>In 2025 I built that hierarchical flag pattern from diffusing species alone, studied its symmetry breaking, and generated spot patterns with different lattice symmetries.</p>
+        <p class="tags"><span>Reaction-diffusion</span><span>Chemical reaction networks</span><span>JAX</span><span>VisualPDE</span></p>
+      </article>
+
+      <article class="project">
+        <div class="meta"><span>UCF · Vaida Lab</span><span>2022–2026</span></div>
+        <h3>Ultrafast surface and gas-phase dynamics</h3>
+        <p>Almost four years in an ultrafast physical chemistry lab, starting the summer after my sophomore year of high school. I studied CH<sub>3</sub>I photodissociation on TiO<sub>2</sub> surfaces with time-of-flight mass spectrometry, ultrahigh vacuum and femtosecond lasers, and characterized surfaces with TPD, AES and LEED.</p>
+        <p>I rewrote the LabVIEW acquisition software to record any number of mass-spectrometry regions at once, typically about ten streams and ten times the usual throughput, and built a SIMION model of the spectrometer to interpret our signals. I also designed and built a catalytic reactor for CO hydrogenation, with a control interface for the mass-flow controllers and PID gas-flow regulation.</p>
+        <p class="tags"><span>Time-of-flight mass spectrometry</span><span>Ultrahigh vacuum</span><span>Femtosecond lasers</span><span>LabVIEW</span><span>SIMION</span></p>
+      </article>
+
+      <h3 class="sub" id="publications">Publications</h3>
+      <ol class="pubs">
+        <li>
+          <a href="https://doi.org/10.1002/cphc.70582">Tracking the ultrafast dynamics of carbon–carbon bond formation following CH<sub>3</sub>I photodissociation on amorphous silicon oxide surfaces</a>
+          <span class="auth">A. Gupta, K. Blackman, <b>E. Segrest</b>, M. Hall, M. E. Vaida</span>
+          <span class="venue"><i>ChemPhysChem</i> (2026)</span>
+        </li>
+        <li>
+          <a href="https://doi.org/10.1063/5.0217441">Simultaneous tracking of ultrafast surface and gas-phase dynamics in solid–gas interfacial reactions</a>
+          <span class="auth">K. Blackman, <b>E. Segrest</b>, G. Turner, K. Machamer, A. Gupta, M. A. K. Pathan, S. N. Berriel, P. Banerjee, M. E. Vaida</span>
+          <span class="venue"><i>Review of Scientific Instruments</i> 95, 083003 (2024)</span>
+        </li>
+      </ol>
+
+      <h3 class="sub">Talks and posters</h3>
+      <ul class="plain">
+        <li>SERMACS, talk, 2025</li>
+        <li>FAME, poster, 2025</li>
+        <li>Caltech WAVE Fellows Final Symposium, talk, 2025</li>
+      </ul>
+    </section>
+
+    <!-- ABOUT -->
+    <section class="page" data-page="about" hidden>
+      <header class="head">
+        <h2>About</h2>
+      </header>
+      <div class="bio">
+        <p>I study applied math at Caltech and am interested in information theory, especially relative to biological and chemical systems.</p>
+        <p>I came to Caltech in 2026 after two years of electrical engineering and physics at the University of Central Florida, where I worked with FPGAs, MIPS assembly and circuit design. Most of what I know about building things comes from research: a reactor, acquisition software, and simulations of patterns that copy themselves. Before that, I led programming for FTC Team #10650 Hazmat Robotics, writing vision and autonomous navigation with OpenCV, AprilTags and spline paths.</p>
+        <p>I especially enjoy the Desmos graphing calculator. I won the Desmos Global Math Art Contest in 2023, and this site runs in Desmos.</p>
+      </div>
+
+      <h3 class="sub">Education</h3>
+      <dl class="rows">
+        <div><dt>California Institute of Technology</dt><dd>B.S., Applied Mathematics · 2026–2028</dd></div>
+        <div><dt>University of Central Florida, Burnett Honors College</dt><dd>Electrical Engineering, Physics, Mathematics · 2024–2026</dd></div>
+      </dl>
+
+      <h3 class="sub">Honors</h3>
+      <ul class="plain">
+        <li>Caltech WAVE Fellow, 2025 and 2026</li>
+        <li>UCF Student Scholar Symposium, Judge's Choice Award, 2026</li>
+        <li>UCF Student Research Grant, 2024 and 2025</li>
+        <li>Desmos Global Math Art Contest winner, 2023</li>
+        <li>FIRST Tech Challenge Inspire Award, 1st place</li>
+      </ul>
+
+      <h3 class="sub">Tools</h3>
+      <p class="tags"><span>Python</span><span>C</span><span>Java</span><span>Verilog</span><span>MIPS assembly</span><span>LabVIEW</span><span>JAX</span><span>OpenCV</span><span>Mathematica</span><span>SIMION</span><span>FPGAs</span><span>Desmos</span></p>
+
+      <h3 class="sub">Contact</h3>
+      <p class="links">
+        <a href="mailto:esegrest@caltech.edu">esegrest@caltech.edu</a>
+        <a href="https://github.com/EricSegrest">GitHub</a>
+        <a href="resume.pdf">Résumé</a>
+      </p>
+    </section>
+  </main>
+
+  <a id="plain" href="plain.html">Plain version</a>
+  <noscript><p class="noscript">This site runs in Desmos and needs JavaScript. See the <a href="plain.html">plain version</a>.</p></noscript>
+  <script src="works.js"></script>
+  <script src="figures.js"></script>
   <script src="main.js"></script>
 </body>
 </html>
