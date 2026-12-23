@@ -110,12 +110,6 @@
    },
    {
     "type": "expression",
-    "id": "46355",
-    "folderId": "46311",
-    "color": "#6042a6"
-   },
-   {
-    "type": "expression",
     "id": "46318",
     "color": "#388c46",
     "latex": "\\sin0x<3",
@@ -125,7 +119,8 @@
    {
     "type": "folder",
     "id": "46334",
-    "title": "Variables"
+    "title": "Variables",
+    "collapsed": true
    },
    {
     "type": "text",
@@ -178,17 +173,6 @@
      "min": "1",
      "max": "20"
     }
-   },
-   {
-    "type": "expression",
-    "id": "46352",
-    "folderId": "46334",
-    "color": "#c74440"
-   },
-   {
-    "type": "expression",
-    "id": "46337",
-    "color": "#000000"
    },
    {
     "type": "folder",
@@ -293,12 +277,6 @@
     "labelSize": "1.5",
     "suppressTextOutline": true,
     "colorLatex": "c_{8d}"
-   },
-   {
-    "type": "expression",
-    "id": "46363",
-    "folderId": "46323",
-    "color": "#2d70b3"
    }
   ]
  },

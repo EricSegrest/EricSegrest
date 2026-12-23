@@ -172,6 +172,11 @@ window.Figures = (function () {
   function setMode(calc, m) {
     if (m === mode) return;
     mode = m; want = 0; amt = 0; grab = -1;
+    if (m !== 'curves') {   // hide the curves at once; frame() isn't called on pages without a figure
+      lastCurve = 0;
+      calc.setExpression({ id: 'fig_L1', lineOpacity: '0' });
+      calc.setExpression({ id: 'fig_L2', lineOpacity: '0' });
+    }
     if (m !== 'spot' && m !== 'spiral') clearLevels(calc);
     if (m === 'spiral') clearLevels(calc, SPIRAL.levels.length);
   }
