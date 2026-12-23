@@ -132,15 +132,67 @@
   }
 
   // ---------- animation ----------
-  let last = 0;
+  let last = 0, t0 = 0, aboutPhase = 0;
   function loop(now) {
     requestAnimationFrame(loop);
     if (document.hidden || now - last < 40) return;   // ~25 fps
+    const dt = last ? Math.min(now - last, 200) : 0;
     last = now;
     if (page !== 1 && page !== 3 && page !== 4) return;
-    const T = reduceMotion ? 0.62 : (now % PERIOD) / PERIOD;
-    Figures.frame(calc, page === 4 ? (now % 24000) / 24000 * (reduceMotion ? 0 : 1) : T, page, el.clientWidth >= 900);
+    const T = reduceMotion ? 0.62 : ((now - t0) % PERIOD) / PERIOD;
+    if (!reduceMotion) aboutPhase = (aboutPhase + dt / 24000) % 1;
+    Figures.frame(calc, page === 4 ? aboutPhase : T, page, el.clientWidth >= 900);
   }
+
+  // ---------- pointer: the figures answer the cursor ----------
+  // Move near the spot to feed it a fifth spot; click it to start a new division.
+  // On About, drag across the curves to turn their phase; click for the next frequency ratio.
+  const toGraph = (e) => [(e.clientX / el.clientWidth * 2 - 1) * HALF_WIDTH, px2y(e.clientY)];
+  const figurePage = () => page === 1 || (page === 3 && el.clientWidth >= 900);
+  const onControl = (e) => e.target.closest && e.target.closest('a, button, input, .card, .chip');
+  let lastX = null;
+  window.addEventListener('pointermove', (e) => {
+    if (exploring) return;
+    const [x, y] = toGraph(e);
+    const over = !onControl(e) && ((figurePage() && Figures.near(x, y, 3.6)) || (page === 4 && el.clientWidth >= 900 && Figures.near(x, y, 3.2)));
+    document.body.classList.toggle('over-fig', over);
+    if (figurePage()) Figures.pointer(x, y);
+    else if (page === 4 && Figures.near(x, y, 3.2)) {
+      if (lastX != null) aboutPhase = (aboutPhase + (x - lastX) * 0.04 + 1) % 1;
+      lastX = x;
+      return;
+    }
+    lastX = null;
+  }, { passive: true });
+  document.addEventListener('pointerleave', () => { Figures.pointer(null); lastX = null; });
+  window.addEventListener('pointerdown', (e) => {
+    if (exploring || onControl(e)) return;
+    const [x, y] = toGraph(e);
+    if (figurePage() && Figures.near(x, y, 3.6)) t0 = performance.now();
+    else if (page === 4 && el.clientWidth >= 900 && Figures.near(x, y, 3.2)) {
+      const r = Figures.nextRatio(calc);
+      const c = document.getElementById('about-ratio'); if (c) c.textContent = r;
+    }
+  });
+
+  // ---------- explore: show the graph itself, with its equations ----------
+  let exploring = false;
+  function explore(on) {
+    exploring = on;
+    document.body.classList.toggle('exploring', on);
+    Figures.pointer(null);
+    calc.updateSettings(on
+      ? { expressions: true, readonly: true, expressionsCollapsed: false, lockViewport: false, zoomButtons: true }
+      : { expressions: false, readonly: false, lockViewport: true, zoomButtons: false });
+    if (!on) { fit(); show(page); }
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest && e.target.closest('[data-explore]');
+    if (!b) return;
+    e.preventDefault();
+    explore(b.dataset.explore === 'on');
+  });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && exploring) explore(false); });
 
   // ---------- boot ----------
   renderWorks();
@@ -156,7 +208,7 @@
       fit();
       show(n, ALIASES[h] ? h : null);
       watchPage();   // helpers must be created after setState
-      window.addEventListener('resize', fit);
+      window.addEventListener('resize', () => { if (!exploring) fit(); });
       requestAnimationFrame(loop);
     });
 })();

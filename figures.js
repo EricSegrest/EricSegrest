@@ -4,7 +4,7 @@
 // Home and Research: one spot of a reaction-diffusion pattern grows and divides into four, then the cycle repeats.
 //   The spots are level sets of a sum of kernels 1/(1+r²/σ²)², so a dividing spot necks like a real one.
 //   The level sets are traced here with marching squares and handed to Desmos as lists of line pieces, which keeps every frame cheap.
-// About: a family of Lissajous curves (3:2) with a slowly drifting phase, drawn by Desmos itself.
+// About: a family of Lissajous curves (a:b, 3:2 to start; a tap picks the next ratio) with a slowly drifting phase, drawn by Desmos itself.
 window.Figures = (function () {
   const BLUE = '#3a63a8', RED = '#c0605a', INK = '#282800';
   const LEVELS = [0.2, 0.45, 0.75, 1.6];
@@ -13,14 +13,18 @@ window.Figures = (function () {
   const N = 52;        // marching-squares grid per side
 
   let Fx = 5, Fy = 0, Fs = 1, on = false;
+  // Pointer: a fifth, smaller spot that follows the cursor near the figure, so the pattern reaches toward it.
+  let Px = 0, Py = 0, Pt = 0, Pa = 0;   // pointer in graph units, target and current strength
 
   function expressions() {
     const e = [
-      { id: 'fig_folder', type: 'folder', title: 'Figures (added by figures.js)', hidden: true, collapsed: true },
+      { id: 'fig_folder', type: 'folder', title: 'Live figures: spot outlines traced in figures.js, drawn here', hidden: true, collapsed: true },
       { id: 'fig_T', latex: 'T_{m}=0', folderId: 'fig_folder' },
       { id: 'fig_Fx', latex: 'F_{x}=5', folderId: 'fig_folder' },
       { id: 'fig_Fy', latex: 'F_{y}=0', folderId: 'fig_folder' },
       { id: 'fig_Fs', latex: 'F_{s}=1', folderId: 'fig_folder' },
+      { id: 'fig_La', latex: 'L_{a}=3', folderId: 'fig_folder' },
+      { id: 'fig_Lb', latex: 'L_{b}=2', folderId: 'fig_folder' },
     ];
     // Each level is a list of line pieces (Q_{xa}, Q_{ya}) → (Q_{xb}, Q_{yb}), drawn as one parametric over t ∈ [0, 1].
     LEVELS.forEach((_, k) => {
@@ -29,9 +33,9 @@ window.Figures = (function () {
         parametricDomain: { min: '0', max: '1' }, color: COLORS[k], lineWidth: '2.5', lineOpacity: '0.95' });
     });
     const phases = '\\left[0,0.7\\right]';
-    e.push({ id: 'fig_L1', latex: `\\left(F_{x}+2.6F_{s}\\sin\\left(3t+${phases}+2\\pi T_{m}\\right),F_{y}+2.6F_{s}\\sin\\left(2t\\right)\\right)`,
+    e.push({ id: 'fig_L1', latex: `\\left(F_{x}+2.6F_{s}\\sin\\left(L_{a}t+${phases}+2\\pi T_{m}\\right),F_{y}+2.6F_{s}\\sin\\left(L_{b}t\\right)\\right)`,
       parametricDomain: { min: '0', max: '2\\pi' }, color: BLUE, lineWidth: '2', lineOpacity: '0' });
-    e.push({ id: 'fig_L2', latex: `\\left(F_{x}+2.6F_{s}\\sin\\left(3t+${phases}+0.35+2\\pi T_{m}\\right),F_{y}+2.6F_{s}\\sin\\left(2t\\right)\\right)`,
+    e.push({ id: 'fig_L2', latex: `\\left(F_{x}+2.6F_{s}\\sin\\left(L_{a}t+${phases}+0.35+2\\pi T_{m}\\right),F_{y}+2.6F_{s}\\sin\\left(L_{b}t\\right)\\right)`,
       parametricDomain: { min: '0', max: '2\\pi' }, color: RED, lineWidth: '2', lineOpacity: '0' });
     e.push({ id: 'fig_Ldot', latex: '\\left(F_{x},F_{y}\\right)', color: INK, pointSize: '10', pointOpacity: '0' });
     return e;
@@ -47,9 +51,14 @@ window.Figures = (function () {
     const a1 = smooth(T, 0.08, 0.4), a2 = smooth(T, 0.46, 0.78), f = smooth(T, 1 - FADE, 1);
     const cx = [-1, 1, -1, 1].map(v => v * D * a1 * (1 - f));
     const cy = [-1, -1, 1, 1].map(v => v * D * a2 * (1 - f));
+    // pointer spot, kept inside the traced square
+    const sp = 0.6 * s, lim = 2.9 * Fs;
+    let qx = Px - Fx, qy = Py - Fy; const qr = Math.hypot(qx, qy);
+    if (qr > lim) { qx *= lim / qr; qy *= lim / qr; }
     return (x, y) => {
       let g = 0;
       for (let i = 0; i < 4; i++) { const r2 = ((x - cx[i]) ** 2 + (y - cy[i]) ** 2) / (s * s); g += 1 / ((1 + r2) * (1 + r2)); }
+      if (Pa > 0.01) { const r2 = ((x - qx) ** 2 + (y - qy) ** 2) / (sp * sp); g += 0.7 * Pa / ((1 + r2) * (1 + r2)); }
       return g;
     };
   }
@@ -94,6 +103,7 @@ window.Figures = (function () {
   let lastAbout = -1;
   function frame(calc, T, page, aboutVisible) {
     calc.setExpression({ id: 'fig_T', latex: `T_{m}=${T.toFixed(4)}` });
+    Pa += (Pt - Pa) * 0.18;
     if (on) drawSpots(calc, T);
     const a = page === 4 && aboutVisible ? 1 : 0;
     if (a !== lastAbout) {
@@ -110,6 +120,24 @@ window.Figures = (function () {
     if (!on) clearSpots(calc);
   }
 
+  // x, y in graph units; the pointer counts while it is within reach of the figure
+  function pointer(x, y) {
+    if (x == null) { Pt = 0; return; }
+    Px = x; Py = y;
+    Pt = Math.hypot(x - Fx, y - Fy) < 4.4 * Fs ? 1 : 0;
+  }
+  const near = (x, y, r) => Math.hypot(x - Fx, y - Fy) < r * Fs;
+
+  // About: the Lissajous ratio a:b, picked by tapping the figure
+  const RATIOS = [[3, 2], [5, 4], [4, 3], [5, 3], [7, 6], [2, 1]];
+  let ratio = 0;
+  function nextRatio(calc) {
+    ratio = (ratio + 1) % RATIOS.length;
+    const [a, b] = RATIOS[ratio];
+    calc.setExpressions([{ id: 'fig_La', latex: `L_{a}=${a}` }, { id: 'fig_Lb', latex: `L_{b}=${b}` }]);
+    return `${a}:${b}`;
+  }
+
   function place(calc, x, y, s) {
     Fx = x; Fy = y; Fs = s;
     calc.setExpression({ id: 'fig_Fx', latex: `F_{x}=${x.toFixed(3)}` });
@@ -117,5 +145,5 @@ window.Figures = (function () {
     calc.setExpression({ id: 'fig_Fs', latex: `F_{s}=${s.toFixed(3)}` });
   }
 
-  return { add, frame, place, spots, _contours: contours };
+  return { add, frame, place, spots, pointer, near, nextRatio, _contours: contours };
 })();
