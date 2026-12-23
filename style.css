@@ -108,6 +108,7 @@ body.exploring #explore-bar .btn { flex: none; }
 @media (max-width: 899px) {
   .page[data-page="research"] > .head, .page[data-page="about"] > .head { padding-top: var(--figH, 36vh); }
   .about-cap { margin: 0 0 8px; }
+  .caption.research-cap { margin: 4px 0 28px; }
   body.exploring #explore-bar { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; }
   .hero { padding-top: var(--figH, 36vh); }
   .caption { position: static; text-align: left; margin-top: 28px; }

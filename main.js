@@ -77,7 +77,7 @@
       figVisible = cy > top - figH * 0.4;         // still partly below the nav
     }
     if (!figVisible) Figures.setMode(calc, null);
-    Figures.place(calc, 0, px2y(cy), page === 4 ? size * 0.7 / 2.6 : page === 3 ? size * 0.95 / 3.0 : size / 3.4);
+    Figures.place(calc, 0, px2y(cy), page === 4 ? size * 0.7 / 2.6 : page === 3 ? size * 0.82 / 3.0 : size / 3.4);
   }
   let figVisible = true, scrollQueued = false;
   view.addEventListener('scroll', () => {
