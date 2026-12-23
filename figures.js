@@ -47,7 +47,7 @@ window.Figures = (function () {
     // Lissajous curves (L_a : L_b) and the lens that pushes them away from the cursor at (P_x, P_y)
     v('fig_La', 'L_{a}=3'); v('fig_Lb', 'L_{b}=2');
     v('fig_Px', 'P_{x}=0'); v('fig_Py', 'P_{y}=0'); v('fig_Mg', 'M_{g}=0');
-    v('fig_Rg', 'R_{g}=0.9F_{s}');
+    v('fig_Rg', 'R_{g}=1.1F_{s}');
     v('fig_Bx', 'B_{x}\\left(x,y\\right)=x+M_{g}\\left(x-P_{x}\\right)e^{-\\frac{\\left(x-P_{x}\\right)^{2}+\\left(y-P_{y}\\right)^{2}}{R_{g}^{2}}}');
     v('fig_By', 'B_{y}\\left(x,y\\right)=y+M_{g}\\left(y-P_{y}\\right)e^{-\\frac{\\left(x-P_{x}\\right)^{2}+\\left(y-P_{y}\\right)^{2}}{R_{g}^{2}}}');
     const X = (ph) => `F_{x}+2.6F_{s}\\sin\\left(L_{a}t+${ph}+2\\pi T_{m}\\right)`, Y = 'F_{y}+2.6F_{s}\\sin\\left(L_{b}t\\right)';
@@ -160,7 +160,7 @@ window.Figures = (function () {
       calc.setExpression({ id: 'fig_L1', lineOpacity: String(0.85 * op) });
       calc.setExpression({ id: 'fig_L2', lineOpacity: String(0.85 * op) });
     }
-    const lens = mode === 'curves' ? `${f(Px)},${f(Py)},${f(0.9 * amt)}` : '0,0,0';
+    const lens = mode === 'curves' ? `${f(Px)},${f(Py)},${f(1.6 * amt)}` : '0,0,0';
     if (lens !== lastLens) {
       lastLens = lens;
       const [x, y, m] = lens.split(',');

@@ -55,7 +55,7 @@
         Figures.place(calc, cx, px2y(top + (h - top) * 0.46), avail / 3.4);
       } else if (page === 3) {
         // the spiral pair is clipped to a disc of radius 3 F_s
-        const cx = 0.62 * HALF_WIDTH, avail = Math.min(px2u(w * 0.16), px2u((h - top) * 0.36));
+        const cx = 0.62 * HALF_WIDTH, avail = Math.min(px2u(w * 0.135), px2u((h - top) * 0.32));
         Figures.place(calc, cx, px2y(top + (h - top) * 0.42), avail / 3.0);
       } else if (page === 4) {
         const cx = 0.6 * HALF_WIDTH, r = Math.min(px2u(w * 0.12), px2u((h - top) * 0.32));
@@ -193,7 +193,9 @@
   let exploring = false, saved = null;
   // the nav graph as visitors can change it: everything but the live figures and the two values this page sets
   const OURS = new Set(['46336', '46341']);
-  const navPart = (st) => JSON.stringify(st.expressions.list.filter(e => !String(e.id).startsWith('fig_') && !OURS.has(String(e.id))));
+  // (for the live figures, only which expressions exist and their folders, since their values change every frame)
+  const navPart = (st) => JSON.stringify(st.expressions.list.filter(e => !OURS.has(String(e.id)))
+    .map(e => String(e.id).startsWith('fig_') ? [e.id, e.type, e.folderId || ''] : e));
   function explore(on) {
     if (on === exploring) return;
     exploring = on;
