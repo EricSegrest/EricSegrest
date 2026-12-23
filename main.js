@@ -59,7 +59,7 @@
       const cx = 0.6 * HALF_WIDTH, avail = Math.min(px2u(w * 0.17), px2u((h - top) * 0.36));
       Figures.place(calc, cx, px2y(top + (h - top) * 0.42), avail / 3.4);
     } else if (page === 4) {
-      const cx = 0.62 * HALF_WIDTH, r = Math.min(px2u(w * 0.15), px2u((h - top) * 0.36));
+      const cx = 0.6 * HALF_WIDTH, r = Math.min(px2u(w * 0.12), px2u((h - top) * 0.32));
       Figures.place(calc, cx, px2y(top + (h - top) * 0.45), r / 2.6);
     }
   }
