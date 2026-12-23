@@ -106,7 +106,7 @@ body.exploring #explore-bar .btn { flex: none; }
 
 /* Narrow screens: the figure sits above the text on Home, and the caption joins the flow */
 @media (max-width: 899px) {
-  #foot, .about-cap { display: none; }
+  .about-cap { display: none; }
   body.exploring #explore-bar { flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; }
   .hero { padding-top: var(--figH, 36vh); }
   .caption { position: static; text-align: left; margin-top: 28px; }
