@@ -98,6 +98,11 @@ const HALL = [-8, -8, 8, 8];
 const inRect = (r, x, z, m = 0) => x > r[0] + m && x < r[2] - m && z > r[1] + m && z < r[3] - m;
 function zoneAt(x, z) { for (const k in ROOMS) if (inRect(ROOMS[k].rect, x, z)) return k; return 'hall'; }
 function roomOpenTo(k) { const r = S.rooms[k]; return !r || !r.locked || r.members.includes(NET.myId); }
+let lastGood = null, lockToastT = 0;
+function lockedOut(x, z) {
+  for (const k in ROOMS) { const r = ROOMS[k]; if ((inRect(r.rect, x, z) || inRect(r.door, x, z, -0.15)) && !roomOpenTo(k)) return true; }
+  return false;
+}
 function canStand(x, z) {
   if (Math.hypot(x / 1.75, z / 1.25) < 1) return false; // the main table
   if (inRect(HALL, x, z, 0.25)) return true;
@@ -716,11 +721,12 @@ function waitingList() {
 }
 function broadcastState() { broadcast({ t: 'state', game: H.game, waiting: waitingList(), bots: [...H.bots] }); }
 function sendRooms() { broadcast({ t: 'rooms', rooms: H.rooms }); }
-function sendPlans(room) { for (const id in H.players) if (H.players[id].zone === room) sendTo(id, { t: 'plans', room, plans: H.plans[room] }); }
+function inRoomOk(id, room) { const r = H.rooms[room]; return H.players[id] && H.players[id].zone === room && (!r || !r.locked || r.members.includes(id)); }
+function sendPlans(room) { for (const id in H.players) if (inRoomOk(id, room)) sendTo(id, { t: 'plans', room, plans: H.plans[room] }); }
 function zoneChanged(id) {
   for (const k in H.rooms) { const r = H.rooms[k]; if (r.locked && !Object.values(H.players).some(p => !p.offline && p.zone === k)) { r.locked = false; r.members = []; } }
   const z = H.players[id] && H.players[id].zone;
-  if (z && z !== 'hall') sendTo(id, { t: 'plans', room: z, plans: H.plans[z] });
+  if (z && z !== 'hall' && inRoomOk(id, z)) sendTo(id, { t: 'plans', room: z, plans: H.plans[z] });
   sendRooms();
 }
 function hostHandle(from, m) {
@@ -761,8 +767,8 @@ function hostHandle(from, m) {
       if (pl && r && pl.zone === m.room) { r.locked = !!m.locked; r.members = r.locked ? Object.keys(H.players).filter(id => H.players[id].zone === m.room) : []; sendRooms(); }
       break;
     }
-    case 'plan': if (pl && H.plans[m.room] && pl.zone === m.room && MAP.provs[m.at]) { H.plans[m.room][m.at] = { by: pl.power, o: m.o }; sendPlans(m.room); } break;
-    case 'clearplan': if (pl && H.plans[m.room] && pl.zone === m.room) { H.plans[m.room] = {}; sendPlans(m.room); } break;
+    case 'plan': if (pl && H.plans[m.room] && inRoomOk(from, m.room) && MAP.provs[m.at]) { H.plans[m.room][m.at] = { by: pl.power, o: m.o }; sendPlans(m.room); } break;
+    case 'clearplan': if (pl && H.plans[m.room] && inRoomOk(from, m.room)) { H.plans[m.room] = {}; sendPlans(m.room); } break;
   }
 }
 function botAdjAll(s, hs) { const by = {}; for (const pw of R.POWERS) by[pw.id] = hs.includes(pw.id) ? (H.adj[pw.id] || {}) : R.botAdjust(s, pw.id); return by; }
@@ -854,7 +860,8 @@ function gateAudio() {
   for (const id in calls) {
     const a = calls[id].audio; if (!a) continue; const info = S.poses[id];
     if (!info || !info.pose) { a.muted = true; continue; }
-    a.muted = info.pose.z !== S.zone;
+    const lk = S.zone !== 'hall' && S.rooms[S.zone] && S.rooms[S.zone].locked ? S.rooms[S.zone].members : null;
+    a.muted = info.pose.z !== S.zone || (lk && (!lk.includes(id) || !lk.includes(NET.myId)));
     const d = Math.hypot(info.pose.h[0] - me.x, info.pose.h[2] - me.z);
     a.volume = S.zone === 'hall' ? Math.max(0.3, Math.min(1, 1.3 - d / 10)) : 1;
   }
@@ -993,8 +1000,13 @@ function tick() {
     }
     if (hovered !== S.hover) { S.hover = hovered; panelDirty = true; }
   }
-  // zone
+  // keep people out of rooms locked to them, even when they walk in for real
   camera.getWorldPosition(tmpV);
+  if (lockedOut(tmpV.x, tmpV.z)) {
+    if (lastGood) { rig.position.x += lastGood.x - tmpV.x; rig.position.z += lastGood.z - tmpV.z; camera.getWorldPosition(tmpV); if (!lockToastT) { toast('That room is locked'); lockToastT = 3; } }
+  } else lastGood = tmpV.clone();
+  lockToastT = Math.max(0, lockToastT - dt);
+  // zone
   const z = zoneAt(tmpV.x, tmpV.z);
   if (z !== S.zone) {
     S.zone = z; poseTimer = 1;
@@ -1049,6 +1061,6 @@ for (const k in minis) { minis[k].group.visible = false; setUnits(minis[k], R.in
 rig.position.set(0, 0, 3.4);
 refreshUI();
 renderer.setAnimationLoop(tick);
-const VERSION = 'v4';
+const VERSION = 'v5';
 const vEl = document.createElement('p'); vEl.className = 'note'; vEl.textContent = 'Version ' + VERSION; $('lobby').appendChild(vEl);
-window.__accord = { S, H, NET, doAction, clickProvince, tick, main, minis, hostHandle, teleport, playReports };
+window.__accord = { rig, camera, S, H, NET, doAction, clickProvince, tick, main, minis, hostHandle, teleport, playReports };
