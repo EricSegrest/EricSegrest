@@ -1,4 +1,4 @@
-- @EricSegrest
+ericsegrest.github.io/EricSegrest/
 
 
 <!---
