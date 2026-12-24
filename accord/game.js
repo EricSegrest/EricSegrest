@@ -679,8 +679,10 @@ function avatarFor(id, info) {
 }
 function updateAvatars(dt) {
   const seen = new Set();
+  const me = new THREE.Vector3(); camera.getWorldPosition(me);
   for (const id in S.poses) {
     if (id === NET.myId) continue; const info = S.poses[id]; if (!info.pose) continue;
+    if (Math.hypot(info.pose.h[0] - me.x, info.pose.h[1] - me.y, info.pose.h[2] - me.z) < 0.35) continue; // never draw a body inside your own head
     seen.add(id); const a = avatarFor(id, info); const P = info.pose;
     const k = Math.min(1, dt * 10);
     a.head.position.lerp(new THREE.Vector3(P.h[0], P.h[1], P.h[2]), k);
@@ -1047,4 +1049,6 @@ for (const k in minis) { minis[k].group.visible = false; setUnits(minis[k], R.in
 rig.position.set(0, 0, 3.4);
 refreshUI();
 renderer.setAnimationLoop(tick);
+const VERSION = 'v4';
+const vEl = document.createElement('p'); vEl.className = 'note'; vEl.textContent = 'Version ' + VERSION; $('lobby').appendChild(vEl);
 window.__accord = { S, H, NET, doAction, clickProvince, tick, main, minis, hostHandle, teleport, playReports };
