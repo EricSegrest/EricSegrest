@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accord VR</title>
+<meta name="claude:search" content="A 3D strategy board game for VR headsets such as Meta Quest and for desktop browsers, where up to five players secretly write orders each turn and every move resolves at once. Players stand around a table board with animated armies and fleets, and can lock side rooms to talk privately over voice and sketch plans on mini boards. A negotiation war game in the style of classic no-dice alliance games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f2e27;--panel:#163c33;--ink:#f3ead6;--muted:#b9c7bd;--brass:#e0ad4a;--line:#2f5a4e}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+canvas{display:block;touch-action:none}
+h1{font:800 44px/1.05 Cinzel,Georgia,serif;margin:0 0 6px;color:var(--brass)}
+h2{font:600 20px/1.2 Cinzel,Georgia,serif;margin:0 0 10px}
+button{font:600 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#1e4d41;color:var(--ink);cursor:pointer}
+button:hover{background:#25604f}button:focus-visible,input:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+button.primary{background:var(--brass);color:#2a1d05;border-color:var(--brass)}
+button.on{background:#f3ead6;color:#163c33}
+button:disabled{opacity:.45;cursor:default}
+input{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#0c2620;color:var(--ink)}
+.card{position:fixed;inset:0;margin:auto;width:min(560px,calc(100% - 24px));height:fit-content;max-height:calc(100% - 24px);overflow:auto;background:rgba(18,52,44,.96);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.row>*{flex:1 1 140px}
+label{display:block;margin:10px 0;color:var(--muted)}label input{display:block;width:100%;margin-top:4px}
+.chk{display:flex;gap:10px;align-items:center}.chk input{width:22px;min-height:22px;margin:0}
+.seat{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.sw{width:18px;height:18px;border-radius:50%;flex:none}.seat b{flex:1}.seat span{color:var(--muted);flex:1}
+.seat button{flex:none;min-height:40px}
+#code{text-transform:uppercase;letter-spacing:.2em}
+.big{font:800 34px Cinzel,serif;color:var(--brass);letter-spacing:.15em}
+#hud{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(8,24,20,.92) 30%);display:flex;flex-direction:column;gap:8px}
+#info{font-size:15px}#info b{color:var(--brass)}
+#btns,.bar{display:flex;flex-wrap:wrap;gap:8px}#btns button,.bar button{min-height:40px;padding:0 12px}
+#toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:rgba(12,38,32,.95);border:1px solid var(--brass);padding:8px 16px;border-radius:999px;max-width:calc(100% - 24px);opacity:0;transition:opacity .3s;pointer-events:none;text-align:center}
+#toast.show{opacity:1}
+#hover{position:fixed;pointer-events:none;background:rgba(12,38,32,.9);padding:2px 8px;border-radius:6px;font-size:13px;display:none}
+#help ul{padding-left:20px;margin:6px 0 12px}#help li{margin:4px 0}
+.note{color:var(--muted);font-size:14px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<div id="lobby" class="card">
+  <h1>Accord</h1>
+  <p>Five rival houses, one continent, no dice. Write secret orders, make and break alliances, and watch every move land at once around a shared table.</p>
+  <div id="start1">
+    <label>Your name <input id="name" maxlength="16" autocomplete="nickname" placeholder="Eric"></label>
+    <label class="chk"><input type="checkbox" id="voice" checked> Voice chat with the other players (asks for your microphone)</label>
+    <div class="row"><button id="host" class="primary">Host a game</button><button id="solo">Practice against bots</button></div>
+    <div class="row"><input id="code" maxlength="4" placeholder="Room code" aria-label="Room code"><button id="join">Join a game</button></div>
+  </div>
+  <div id="seats" hidden>
+    <p id="codeline"></p>
+    <h2>Pick a house</h2>
+    <div id="seatlist"></div>
+    <p class="note" id="seatnote">Open houses are played by bots once the game starts. Anyone can take a bot's house later.</p>
+    <div class="row"><button id="start" class="primary">Start game</button><button id="closeSeats">Back to the table</button><button id="vrb2" hidden>Enter VR</button></div>
+  </div>
+  <p id="lmsg" class="note"></p>
+</div>
+
+<div id="hud" hidden>
+  <div id="info"></div>
+  <div id="btns"></div>
+  <div class="bar"><button id="vrb">Enter VR</button><button id="seatsb">Seats</button><button id="helpb">How to play</button></div>
+</div>
+
+<div id="help" class="card" hidden>
+  <h2>How to play</h2>
+  <p>Hold more than half of the gold towers (supply centers) to win. Each spring and fall, everyone writes orders in secret, then all of them resolve at the same moment.</p>
+  <ul>
+    <li><b>Move:</b> click your unit, then a neighbouring region. Click the unit again to hold.</li>
+    <li><b>Support:</b> pick Support, click your unit, click the unit you're helping, then where it's going (or click it again to help it hold). Each support adds one strength.</li>
+    <li><b>Fights:</b> the stronger side wins, ties bounce, and a unit that's attacked can't support anyone else.</li>
+    <li><b>Winter:</b> after fall you gain a new unit at an empty home tower for each extra tower you hold, or lose units if you hold fewer.</li>
+    <li><b>Armies</b> walk on land. <b>Fleets</b> sail on sea and along coasts.</li>
+    <li><b>Side rooms:</b> walk through a door off the hall. Only people in the same room hear each other. Lock the room to keep others out, and sketch plans together on its mini board. Use plan copies your planned moves into your orders.</li>
+  </ul>
+  <h2>Controls</h2>
+  <ul>
+    <li><b>Quest:</b> point with either controller and pull the trigger to click. Point at the floor to jump there. Left stick walks, right stick turns. Your menu sits on your left hand.</li>
+    <li><b>Desktop:</b> click to select, drag to look around, WASD or arrow keys to walk, click the floor to jump there.</li>
+  </ul>
+  <div class="row"><button id="closeHelp" class="primary">Got it</button></div>
+</div>
+<div id="toast" role="status"></div>
+<div id="hover"></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script src="rules.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>
