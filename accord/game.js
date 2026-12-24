@@ -8,12 +8,12 @@ const SQ3 = Math.sqrt(3);
 
 // ------------------------------------------------------------------ client state
 const S = {
-  name: '', myId: 'local', power: null, mode: 'move', sel: null, selBoard: null, supTarget: null,
+  name: '', power: null, mode: 'move', sel: null, selBoard: null, supTarget: null,
   orders: {}, adj: { build: [], disband: [] }, submitted: false, game: null, key: '',
   lobby: { players: [], started: false }, rooms: { N: { locked: false, members: [] }, E: { locked: false, members: [] }, W: { locked: false, members: [] } },
   plans: {}, zone: 'hall', poses: {}, waiting: [], bots: [], muted: false, hover: null, spawned: false,
 };
-const NET = { peer: null, isHost: false, online: false, code: '', conns: new Map(), hostConn: null, stream: null };
+const NET = { myId: 'local', peer: null, isHost: false, online: false, code: '', conns: new Map(), hostConn: null, stream: null };
 
 // ------------------------------------------------------------------ renderer
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -97,7 +97,7 @@ const ROOMS = {
 const HALL = [-8, -8, 8, 8];
 const inRect = (r, x, z, m = 0) => x > r[0] + m && x < r[2] - m && z > r[1] + m && z < r[3] - m;
 function zoneAt(x, z) { for (const k in ROOMS) if (inRect(ROOMS[k].rect, x, z)) return k; return 'hall'; }
-function roomOpenTo(k) { const r = S.rooms[k]; return !r || !r.locked || r.members.includes(S.myId); }
+function roomOpenTo(k) { const r = S.rooms[k]; return !r || !r.locked || r.members.includes(NET.myId); }
 function canStand(x, z) {
   if (Math.hypot(x / 1.75, z / 1.25) < 1) return false; // the main table
   if (inRect(HALL, x, z, 0.25)) return true;
@@ -680,7 +680,7 @@ function avatarFor(id, info) {
 function updateAvatars(dt) {
   const seen = new Set();
   for (const id in S.poses) {
-    if (id === S.myId) continue; const info = S.poses[id]; if (!info.pose) continue;
+    if (id === NET.myId) continue; const info = S.poses[id]; if (!info.pose) continue;
     seen.add(id); const a = avatarFor(id, info); const P = info.pose;
     const k = Math.min(1, dt * 10);
     a.head.position.lerp(new THREE.Vector3(P.h[0], P.h[1], P.h[2]), k);
