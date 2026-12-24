@@ -1,4 +1,4 @@
-ericsegrest.github.io/EricSegrest/
+[ericsegrest.github.io/EricSegrest/](ericsegrest.github.io/EricSegrest/)
 
 
 <!---
