@@ -81,7 +81,7 @@ label{display:block;margin:10px 0;color:var(--muted)}label input{display:block;w
   <h2>Controls</h2>
   <ul>
     <li><b>Quest:</b> point with either controller and pull the trigger to click. Point at the floor to jump there. Left stick walks, right stick turns. Your order menu sits on your left hand. Press X or Y for the Players menu, A to switch between Move and Support, and B to cancel a selection.</li>
-    <li><b>Desktop:</b> click to select, drag to look around, WASD or arrow keys to walk, click the floor to jump there.</li>
+    <li><b>Desktop:</b> click to select, drag to look around, WASD or arrow keys to walk, click the floor to jump there. P or Tab opens the Players menu, 1 is Move, 2 is Support, H is Hold, Enter sends your orders and Esc cancels a selection.</li>
   </ul>
   <div class="row"><button id="closeHelp" class="primary">Got it</button></div>
 </div>
@@ -90,8 +90,8 @@ label{display:block;margin:10px 0;color:var(--muted)}label input{display:block;w
 
 <script>addEventListener('error',e=>{const m=document.getElementById('lmsg');if(m)m.textContent='Something broke while loading: '+(e.message||e.type)+(e.filename?' ('+e.filename.split('/').pop()+':'+e.lineno+')':'');},true);</script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
-<script src="rules.js?v=6"></script>
+<script src="rules.js?v=7"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script type="module" src="game.js?v=6"></script>
+<script type="module" src="game.js?v=7"></script>
 </body>
 </html>

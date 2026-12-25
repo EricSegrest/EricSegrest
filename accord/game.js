@@ -1,6 +1,6 @@
 // Accord VR: scene, boards, troops, VR input, online play and voice.
 import * as THREE from 'three';
-import { buildRoom } from './room.js?v=6';
+import { buildRoom } from './room.js?v=7';
 
 const R = window.Rules, MAP = R.MAP;
 const POW = Object.fromEntries(R.POWERS.map(p => [p.id, p]));
@@ -27,7 +27,7 @@ document.body.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x100d0b);
 scene.fog = new THREE.Fog(0x100d0b, 16, 36);
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.03, 80);
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 60);
 const rig = new THREE.Group();
 rig.add(camera); scene.add(rig);
 camera.position.set(0, 1.6, 0);
@@ -98,17 +98,17 @@ for (const k in ROOMS) {
   }
   DOORS[k] = { mesh: door, open: 1, base: door.position.clone(), slide: east ? new THREE.Vector3(0, 0, 2.1) : new THREE.Vector3(k === 'W' ? 1.7 : -1.7, 0, 0) };
   const tex = signTex(k);
-  for (const side of [1, -1]) {
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ map: tex }));
-    if (east) { sign.position.set(10.15 - side * 0.17, 3.31, 0); sign.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; }
-    else { sign.position.set(R0.table[0], 2.95, -6.65 + side * 0.17); sign.rotation.y = side > 0 ? 0 : Math.PI; }
+  {
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.275), new THREE.MeshBasicMaterial({ map: tex }));
+    if (east) { sign.position.set(9.95, 3.31, 0); sign.rotation.y = -Math.PI / 2; }
+    else { sign.position.set(R0.table[0], 2.97, -6.45); }
     scene.add(sign);
   }
   DOORS[k].tex = tex;
   const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 20), mat(0x2f9e5b, { emissive: 0x0c3a1d, metalness: 0.3, roughness: 0.4 }));
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.02), mat(0xc49a4a, { metalness: 0.8, roughness: 0.3 }));
-  if (east) { btn.position.set(10.34, 1.35, 1.35); btn.rotation.z = Math.PI / 2; plate.position.set(10.31, 1.35, 1.35); plate.rotation.y = Math.PI / 2; }
-  else { const x = R0.table[0] + (k === 'W' ? 1.15 : -1.15); btn.position.set(x, 1.35, -6.84); btn.rotation.x = Math.PI / 2; plate.position.set(x, 1.35, -6.81); }
+  if (east) { btn.position.set(10.4, 1.35, 1.35); btn.rotation.z = Math.PI / 2; plate.position.set(10.37, 1.35, 1.35); plate.rotation.y = Math.PI / 2; }
+  else { const x = R0.table[0] + (k === 'W' ? 1.15 : -1.15); btn.position.set(x, 1.35, -6.9); btn.rotation.x = Math.PI / 2; plate.position.set(x, 1.35, -6.87); }
   scene.add(plate);
   btn.userData = { kind: 'lock', room: k }; scene.add(btn); lockButtons.push(btn); DOORS[k].btn = btn;
 }
@@ -460,16 +460,16 @@ function pickOrder(b, p, any, commit) {
     const o = p === S.supTarget ? { type: 'S', sup: S.supTarget, supTo: null } : { type: 'S', sup: S.supTarget, supTo: p };
     const v = R.validate(units, S.sel, o);
     if (v.type !== 'S') { toast('That support isn\'t possible from ' + pname(S.sel)); return; }
-    commit(S.sel, v); toast(pname(S.sel) + ' supports ' + pname(S.supTarget) + (v.supTo ? ' into ' + pname(v.supTo) : ' to hold'));
-    S.sel = null; S.supTarget = null; S.mode = 'move'; refreshUI(); return;
+    const at = S.sel, tg = S.supTarget; S.sel = null; S.supTarget = null; S.mode = 'move';
+    commit(at, v); toast(pname(at) + ' supports ' + pname(tg) + (v.supTo ? ' into ' + pname(v.supTo) : ' to hold')); refreshUI(); return;
   }
   if (!S.sel) {
     if (ownable(p)) { S.sel = p; toast(pname(p) + ': click a neighbour to move, or the unit again to hold'); }
     else if (units[p]) toast('That unit belongs to ' + POW[units[p].p].name);
     return;
   }
-  if (p === S.sel) { commit(p, { type: 'H' }); toast(pname(p) + ' holds'); S.sel = null; refreshUI(); return; }
-  if (R.canMove(units[S.sel].k, S.sel, p)) { commit(S.sel, { type: 'M', to: p }); toast(pname(S.sel) + ' moves to ' + pname(p)); S.sel = null; refreshUI(); return; }
+  if (p === S.sel) { S.sel = null; commit(p, { type: 'H' }); toast(pname(p) + ' holds'); refreshUI(); return; }
+  if (R.canMove(units[S.sel].k, S.sel, p)) { const at = S.sel; S.sel = null; commit(at, { type: 'M', to: p }); toast(pname(at) + ' moves to ' + pname(p)); refreshUI(); return; }
   if (ownable(p)) { S.sel = p; toast(pname(p) + ' selected'); return; }
   toast((units[S.sel].k === 'F' ? 'A fleet' : 'An army') + ' in ' + pname(S.sel) + ' can\'t reach ' + pname(p));
 }
@@ -579,6 +579,7 @@ function panelHit(uv) {
 function refreshUI() {
   panelDirty = true; menuDirty = true;
   $('info').innerHTML = infoLines().map((l, i) => i === 0 ? '<b>' + esc(l) + '</b>' : esc(l)).join('<br>');
+  if (S.game) $('info').innerHTML += '<br><small class="note">Keys: P players · 1 move · 2 support · H hold · Enter send orders · Esc cancel</small>';
   $('btns').innerHTML = buttons().map(b => `<button data-a="${b.id}" class="${b.on ? 'on' : b.primary ? 'primary' : ''}" ${b.dis ? 'disabled' : ''}>${esc(b.label)}</button>`).join('');
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -729,7 +730,17 @@ function provInfo(id) {
   return p.name + (p.sc ? ' · tower' + (own ? ' of ' + POW[own].name : '') : '') + (u ? ' · ' + POW[u.p].name + (u.k === 'A' ? ' army' : ' fleet') : '');
 }
 const keys = {};
-addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; keys[e.key.toLowerCase()] = true; });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (e.repeat) return;
+  if (k === 'p' || k === 'tab') { e.preventDefault(); if (!$('lobby').hidden && S.game) showLobby(false); else if (S.lobby.players.length) { renderSeats(); showLobby(true); } }
+  else if (k === 'escape') { if (!$('help').hidden) $('help').hidden = true; else if (!$('lobby').hidden && S.game) showLobby(false); else { S.sel = null; S.supTarget = null; S.mode = 'move'; refreshUI(); } }
+  else if (k === '1') doAction('move');
+  else if (k === '2' && isMovement()) doAction('support');
+  else if (k === 'h') doAction('hold');
+  else if (k === 'enter' && S.game) doAction('submit');
+});
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
 
 // ------------------------------------------------------------------ input: VR controllers
@@ -877,7 +888,7 @@ function hostHandle(from, m) {
     case 'orders': {
       if (!pl || !pl.power || !H.game || H.game.winner) break;
       if (H.game.season === 'Winter') H.adj[pl.power] = m.adj || {}; else H.orders[pl.power] = m.orders || {};
-      H.submitted[pl.power] = true; broadcastState(); setTimeout(() => tryResolve(false), 300); break;
+      H.submitted[pl.power] = true; broadcastState(); queueMicrotask(() => tryResolve(false)); break;
     }
     case 'force': if (from === NET.myId) tryResolve(true); break;
     case 'botplay': {
@@ -886,7 +897,7 @@ function hostHandle(from, m) {
       if (m.on) { H.bots.add(m.power); if (holder) H.awayBots.add(m.power); }
       else if (holder && !holder.offline) { H.bots.delete(m.power); H.awayBots.delete(m.power); }
       else if (holder) { H.bots.delete(m.power); H.awayBots.delete(m.power); }
-      pushLobby(); broadcastState(); setTimeout(() => tryResolve(false), 300); break;
+      pushLobby(); broadcastState(); queueMicrotask(() => tryResolve(false)); break;
     }
     case 'newgame': if (from === NET.myId) { H.started = false; H.game = null; pushLobby(); broadcastState(); } break;
     case 'pose': if (pl) { pl.pose = m.pose; if (pl.zone !== m.pose.z) { pl.zone = m.pose.z; zoneChanged(from); pushLobby(); } } break;
@@ -923,11 +934,15 @@ function tryResolve(force) {
   H.game = s; H.orders = {}; H.adj = {}; H.submitted = {};
   broadcastState(); saveSolo();
 }
-setInterval(() => {
+// poses go out from the render loop (it keeps running in VR, where page timers are slowed down) and from a timer as a backup
+let lastPoseCast = 0;
+function castPoses() {
   if (!NET.isHost || !NET.online) return;
+  const now = performance.now(); if (now - lastPoseCast < 90) return; lastPoseCast = now;
   const poses = {}; for (const id in H.players) { const p = H.players[id]; if (!p.offline && p.pose) poses[id] = { name: p.name, power: p.power, pose: p.pose }; }
   broadcast({ t: 'poses', poses });
-}, 100);
+}
+setInterval(castPoses, 100);
 
 // client side
 function clientHandle(m) {
@@ -1081,7 +1096,7 @@ $('join').addEventListener('click', async () => {
   const peer = new window.Peer();
   peer.on('open', id => {
     NET.peer = peer; NET.myId = id; NET.online = true; NET.code = code;
-    const conn = peer.connect('accordvr-' + code.toLowerCase(), { reliable: true });
+    const conn = peer.connect('accordvr-' + code.toLowerCase(), { reliable: true, serialization: 'json' });
     NET.hostConn = conn;
     conn.on('open', () => { lmsg(''); conn.send({ t: 'hello', name: S.name }); });
     conn.on('data', clientHandle);
@@ -1198,6 +1213,7 @@ function tick() {
     const pose = { h: [tmpV.x, tmpV.y, tmpV.z, tmpQ.x, tmpQ.y, tmpQ.z, tmpQ.w], l: L ? hand(L) : null, r: Rr ? hand(Rr) : null, z: S.zone };
     if (NET.online) send({ t: 'pose', pose }); else if (H.players[NET.myId]) H.players[NET.myId].zone = S.zone;
   }
+  castPoses();
   gateTimer += dt; if (gateTimer > 0.25) { gateTimer = 0; gateAudio(); }
   if (panel.visible && panelDirty) { panelDirty = false; drawPanel(); }
   if (menu.visible && menuDirty) { menuDirty = false; drawMenu(); }
@@ -1208,6 +1224,6 @@ for (const k in minis) { minis[k].group.visible = false; setUnits(minis[k], R.in
 rig.position.set(0, 0, 3.6);
 refreshUI();
 renderer.setAnimationLoop(tick);
-const VERSION = 'v6';
+const VERSION = 'v7';
 const vEl = document.createElement('p'); vEl.className = 'note'; vEl.textContent = 'Version ' + VERSION; $('lobby').appendChild(vEl);
 window.__accord = { renderer, scene, rig, camera, S, H, NET, doAction, clickProvince, tick, main, minis, hostHandle, teleport, playReports };

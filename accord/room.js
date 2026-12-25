@@ -1258,9 +1258,9 @@ function fireplace(F) {
   const S = F.sub(0, 0, bz);
   F.bx(Mb, -1.5, 0, 0, 1.5, 0.035, bz + 0.9);
   S.bx(I, -0.75, 0.035, -bz + 0.01, 0.75, 1.0, -bz + 0.05);
-  S.bx(I, -0.62, 0.035, -bz + 0.02, -0.6, 0.98, 0.3); S.bx(I, 0.6, 0.035, -bz + 0.02, 0.62, 0.98, 0.3);
-  S.bx(I, -0.62, 0.95, -bz + 0.02, 0.62, 0.98, 0.3);
-  S.bx(I, -0.62, 0.0, -bz + 0.02, 0.62, 0.04, 0.3);
+  S.bx(I, -0.6, 0.05, -bz + 0.02, -0.575, 0.95, 0.28); S.bx(I, 0.575, 0.05, -bz + 0.02, 0.6, 0.95, 0.28);
+  S.bx(I, -0.6, 0.925, -bz + 0.02, 0.6, 0.955, 0.28);
+  S.bx(I, -0.6, 0.0, -bz + 0.02, 0.6, 0.055, 0.28);
   for (const s of [-1, 1]) {
     const X = (p, q) => [s * p, s * q];
     let [a, b] = X(0.6, 1.05); S.bx(Mb, a, 0.035, 0, b, 0.98, 0.3);
@@ -1284,8 +1284,8 @@ function fireplace(F) {
   for (const s of [-1, 1]) { S.put(B.brass, G.urn, s * 0.45, 0.04, 0.24, 0, 0, 0, 0.9, 1.4, 0.9); S.bx(I, s * 0.45 - 0.015, 0.04, -0.2, s * 0.45 + 0.015, 0.1, 0.24); }
   const logs = [[0, 0.15, 0.06, 0.08, 0.072, 0.82], [-0.04, 0.15, -0.1, -0.1, 0.075, 0.86], [0.05, 0.255, -0.02, 0.32, 0.06, 0.7]];
   for (const [x, y, z, r, rad, len] of logs) S.put(B.ember, G.cyl, x, y, z, r, 0, PI / 2, rad, len, rad, { uv: 'keep', uvMul: [2, 1] });
-  S.put(B.glow, G.planeH, 0, 0.06, 0.02, 0, 0, 0, 1.0, 1, 0.5);
-  S.put(B.glow, new THREE.PlaneGeometry(1.1, 0.85), 0, 0.45, -bz + 0.06);
+  S.put(B.glow, G.planeH, 0, 0.075, 0.02, 0, 0, 0, 1.0, 1, 0.5);
+  S.put(B.glow, new THREE.PlaneGeometry(1.1, 0.85), 0, 0.45, -bz + 0.085);
   for (let i = 0; i < 7; i++) {
     const p = S.point(-0.3 + i * 0.1 + rr(-0.03, 0.03), 0.17 + rr(0, 0.06), rr(-0.08, 0.06));
     const w = rr(0.18, 0.3), h = rr(0.3, 0.55);
@@ -1338,14 +1338,14 @@ function hallCeiling() {
     for (const s of [-1, 1]) F.bx(Bz, x + s * (bw / 2 - 0.03) - 0.008, y0 - 0.006, -6.5, x + s * (bw / 2 - 0.03) + 0.008, y0, 6.5);
   }
   for (let j = 1; j < 6; j++) {
-    const z = -6.5 + j * 13 / 6; F.bx(P, -10, y0, z - bw / 2, 10, 5.2, z + bw / 2);
-    for (const s of [-1, 1]) F.bx(Bz, -10, y0 - 0.006, z + s * (bw / 2 - 0.03) - 0.008, 10, y0, z + s * (bw / 2 - 0.03) + 0.008);
+    const z = -6.5 + j * 13 / 6; F.bx(P, -10, y0 + 0.015, z - bw / 2, 10, 5.19, z + bw / 2); // a little shallower than the cross beams, so the two never share a face
+    for (const s of [-1, 1]) F.bx(Bz, -10, y0 + 0.009, z + s * (bw / 2 - 0.03) - 0.008, 10, y0 + 0.015, z + s * (bw / 2 - 0.03) + 0.008);
   }
   for (let i = 0; i < 10; i++) for (let j = 0; j < 6; j++) {
     const cx = -9 + i * 2, cz = -6.5 + (j + 0.5) * 13 / 6, hx = 1 - bw / 2 - 0.12, hz = 13 / 12 - bw / 2 - 0.12;
     F.bx(P, cx - hx, 5.16, cz - hz, cx + hx, 5.2, cz - hz + 0.05); F.bx(P, cx - hx, 5.16, cz + hz - 0.05, cx + hx, 5.2, cz + hz);
     F.bx(P, cx - hx, 5.16, cz - hz, cx - hx + 0.05, 5.2, cz + hz); F.bx(P, cx + hx - 0.05, 5.16, cz - hz, cx + hx, 5.2, cz + hz);
-    F.put(Bz, G.rosette, cx, 5.2, cz);
+    F.put(Bz, G.rosette, cx, 5.185, cz);
   }
 }
 function studyDoorCasing(F, H) {
@@ -1358,7 +1358,7 @@ function study(cx, cz, ry, hw, hd, doorH, maps) {
   const back = S.sub(0, 0, -hd, 0), front = S.sub(0, 0, hd, PI), left = S.sub(-hw, 0, 0, PI / 2), right = S.sub(hw, 0, 0, -PI / 2);
   wallSolid(back, -hw - 0.3, hw + 0.3, H + 0.3, 0.3); wallSolid(left, -hd, hd, H + 0.3, 0.3); wallSolid(right, -hd, hd, H + 0.3, 0.3);
   S.put(B.plaster, new THREE.PlaneGeometry(2 * hw, 2 * hd), 0, H, 0, 0, PI / 2, 0);
-  S.put(B.plaster, G.medallion, 0, H, 0, 0, 0, 0, 0.6, 1, 0.6);
+  S.put(B.plaster, G.medallion, 0, H - 0.012, 0, 0, 0, 0, 0.6, 1, 0.6);
   const po = { top: 2.85, mid: 0, dado: 0.9, bay: 0.95, gilt: false };
   for (const [F, a, b] of [[back, -hw, hw], [left, -hd, hd], [right, -hd, hd], [front, -hw, -1.02], [front, 1.02, hw]]) panelRun(F, a, b, po);
   for (const [F, a, b] of [[back, -hw, hw], [left, -hd, hd], [right, -hd, hd], [front, -hw, hw]]) cornice(F, a, b, 2.95, H);
