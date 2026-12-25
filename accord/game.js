@@ -1,6 +1,6 @@
 // Accord VR: scene, boards, troops, VR input, online play and voice.
 import * as THREE from 'three';
-import { buildRoom } from './room.js?v=7';
+import { buildRoom } from './room.js?v=8';
 
 const R = window.Rules, MAP = R.MAP;
 const POW = Object.fromEntries(R.POWERS.map(p => [p.id, p]));
@@ -12,7 +12,7 @@ const S = {
   name: '', power: null, mode: 'move', sel: null, selBoard: null, supTarget: null,
   orders: {}, adj: { build: [], disband: [] }, submitted: false, game: null, key: '',
   lobby: { players: [], started: false }, rooms: { W: { locked: false, members: [] }, E: { locked: false, members: [] }, A: { locked: false, members: [] } },
-  plans: {}, zone: 'hall', poses: {}, waiting: [], bots: [], muted: false, hover: null, spawned: false,
+  plans: {}, seated: null, zone: 'hall', poses: {}, waiting: [], bots: [], muted: false, hover: null, spawned: false,
 };
 const NET = { myId: 'local', peer: null, isHost: false, online: false, code: '', conns: new Map(), hostConn: null, stream: null };
 
@@ -336,7 +336,7 @@ function makeBoard(kind, roomKey, width, pos, rot) {
   b.mesh.userData = { kind: 'prov', board: b }; b.group.add(b.mesh);
   for (const [g, m] of [[MAPGEO.coast, inkCoast], [MAPGEO.land, inkLand], [MAPGEO.sea, inkSea]]) b.group.add(new THREE.Mesh(g, m));
   b.group.add(new THREE.Mesh(towerGeo, UM.gold));
-  if (kind === 'main') b.group.add(new THREE.Mesh(LABELS.g, LABELS.m));
+  if (kind !== 'mini') b.group.add(new THREE.Mesh(LABELS.g, LABELS.m));
   b.unitLayer = new THREE.Group(); b.orderLayer = new THREE.Group(); b.revealLayer = new THREE.Group(); b.planLayer = new THREE.Group();
   b.group.add(b.unitLayer, b.orderLayer, b.revealLayer, b.planLayer);
   boards.push(b); tint(b, {}); return b;
@@ -363,7 +363,46 @@ function setHighlights(b, want) {
 const main = makeBoard('main', null, 4.2, new THREE.Vector3(0, 0.79, 0), 0);
 const minis = {};
 for (const k in ROOMS) { const r = ROOMS[k]; minis[k] = makeBoard('mini', k, 1.4, new THREE.Vector3(r.table[0], 0.79, r.table[1]), r.rot); }
-const US = b => b.kind === 'main' ? 1.5 : 2.4;
+
+// ------------------------------------------------------------------ chairs: sit down and your own map rises in front of you
+const SEATS = [[-2, 2.15], [0, 2.15], [2, 2.15], [-2, -2.15], [0, -2.15], [2, -2.15], [3.55, 0], [-3.55, 0]].map(([x, z]) => {
+  const dir = Math.abs(x) > 3 ? new THREE.Vector3(-Math.sign(x), 0, 0) : new THREE.Vector3(0, 0, -Math.sign(z));
+  const hit = new THREE.Mesh(new THREE.BoxGeometry(0.62, 1.15, 0.62), new THREE.MeshBasicMaterial({ visible: false }));
+  hit.position.set(x, 0.58, z); scene.add(hit);
+  return { x, z, dir, yaw: Math.atan2(-dir.x, -dir.z), hit };
+});
+SEATS.forEach((s, i) => { s.hit.userData = { kind: 'seat', seat: i }; });
+const deskPivot = new THREE.Group(); deskPivot.visible = false; scene.add(deskPivot);
+const desk = makeBoard('desk', null, 1.4, new THREE.Vector3(), 0);
+scene.remove(desk.group); deskPivot.add(desk.group); desk.group.rotation.x = 1.0; // tilted like a lectern, far edge up
+function sitAt(i) {
+  const s = SEATS[i]; if (!s) return;
+  rig.rotation.y = s.yaw;
+  if (!renderer.xr.isPresenting) { camera.position.y = 1.2; pitch = -0.62; }
+  const h = new THREE.Vector3(); camera.getWorldPosition(h);
+  rig.position.x += s.x - h.x; rig.position.z += s.z - h.z;
+  camera.getWorldPosition(h);
+  deskPivot.position.set(s.x + s.dir.x * 0.6, h.y - 0.22, s.z + s.dir.z * 0.6);
+  deskPivot.rotation.set(0, s.yaw, 0);
+  deskPivot.visible = true; S.seated = i;
+  if (S.game) { setUnits(desk, S.game.units); tint(desk, S.game.owners); }
+  drawMyOrders(); toast('Seated. Your own map is in front of you'); refreshUI();
+}
+function standUp(quiet) {
+  if (S.seated == null) return;
+  const s = SEATS[S.seated]; S.seated = null; deskPivot.visible = false;
+  if (!renderer.xr.isPresenting) camera.position.y = 1.6;
+  if (S.selBoard === desk) { S.sel = null; S.supTarget = null; }
+  if (!quiet) { const h = new THREE.Vector3(); camera.getWorldPosition(h); rig.position.x += s.x - s.dir.x * 0.55 - h.x; rig.position.z += s.z - s.dir.z * 0.55 - h.z; }
+  refreshUI();
+}
+function nearestSeat() {
+  const h = new THREE.Vector3(); camera.getWorldPosition(h);
+  let best = 0, bd = 1e9; SEATS.forEach((s, i) => { const d = Math.hypot(s.x - h.x, s.z - h.z); if (d < bd) { bd = d; best = i; } });
+  return best;
+}
+
+const US = b => b.kind === 'main' ? 1.5 : b.kind === 'desk' ? 1.7 : 2.4;
 function placeUnit(b, prov, obj) { obj.position.copy(PC[prov]); obj.position.x += 0.12; obj.userData.prov = prov; obj.scale.setScalar(US(b)); }
 function setUnits(b, units) {
   const keep = {};
@@ -373,7 +412,7 @@ function setUnits(b, units) {
   }
   for (const prov in units) {
     if (keep[prov]) { placeUnit(b, prov, keep[prov]); continue; }
-    const o = makeUnit(units[prov], b.kind !== 'main'); placeUnit(b, prov, o); b.unitLayer.add(o); keep[prov] = o;
+    const o = makeUnit(units[prov], b.kind === 'mini'); placeUnit(b, prov, o); b.unitLayer.add(o); keep[prov] = o;
   }
   b.units = keep;
 }
@@ -393,7 +432,7 @@ function playReports(b, reports, finalUnits, done) {
     for (const a of rep.anims) {
       const obj = disp[a.from];
       if (a.kind === 'build') {
-        const o = makeUnit(a.u, b.kind !== 'main'); placeUnit(b, a.from, o); o.scale.setScalar(0.001); b.unitLayer.add(o); next[a.from] = o;
+        const o = makeUnit(a.u, b.kind === 'mini'); placeUnit(b, a.from, o); o.scale.setScalar(0.001); b.unitLayer.add(o); next[a.from] = o;
         tween(0.8, t, k => o.scale.setScalar(Math.max(0.001, k) * US(b))); tail = Math.max(tail, 0.8); continue;
       }
       if (!obj) continue;
@@ -503,14 +542,14 @@ function usePlan() {
   if (n) ordersChanged();
 }
 function drawMyOrders() {
-  for (const b of [main, ...Object.values(minis)]) {
+  for (const b of [main, desk, ...Object.values(minis)]) {
     clearGroup(b.orderLayer);
     if (!S.game || !S.power) continue;
     const col = POW[S.power].color;
     if (S.game.season === 'Winter') {
       for (const x of S.adj.build) { const o = makeUnit({ p: S.power, k: x.k }, true); placeUnit(b, x.at, o); o.traverse(m => { if (m.material) { m.material = m.material.clone(); m.material.transparent = true; m.material.opacity = 0.5; } }); b.orderLayer.add(o); }
       for (const p of S.adj.disband) b.orderLayer.add(ring(PC[p], '#ff4433'));
-    } else drawOrderSet(b.orderLayer, S.orders, () => col, b.kind === 'main' ? 1 : 0.55);
+    } else drawOrderSet(b.orderLayer, S.orders, () => col, b.kind === 'mini' ? 0.55 : 1);
   }
 }
 function drawPlans() {
@@ -533,6 +572,7 @@ function buttons() {
   const inRoom = S.zone !== 'hall';
   if (g && S.power && !g.winner && R.alive(g, S.power)) {
     if (isMovement()) b.push({ id: 'move', label: 'Move', on: S.mode === 'move' }, { id: 'support', label: 'Support', on: S.mode === 'support' }, { id: 'hold', label: 'Hold', dis: !S.sel });
+    if (S.zone === 'hall') b.push({ id: 'sit', label: S.seated != null ? 'Stand up' : 'Sit down' });
     b.push({ id: 'clear', label: 'Clear orders' }, { id: 'submit', label: S.submitted ? 'Sent, resend' : 'Submit orders', primary: !S.submitted });
   }
   if (inRoom) { const r = S.rooms[S.zone]; b.push({ id: 'lock', label: r && r.locked ? 'Unlock room' : 'Lock room' }, { id: 'clearplan', label: 'Clear plan' }); if (g && S.power) b.push({ id: 'useplan', label: 'Use plan' }); }
@@ -579,7 +619,7 @@ function panelHit(uv) {
 function refreshUI() {
   panelDirty = true; menuDirty = true;
   $('info').innerHTML = infoLines().map((l, i) => i === 0 ? '<b>' + esc(l) + '</b>' : esc(l)).join('<br>');
-  if (S.game) $('info').innerHTML += '<br><small class="note">Keys: P players · 1 move · 2 support · H hold · Enter send orders · Esc cancel</small>';
+  if (S.game) $('info').innerHTML += '<br><small class="note">Keys: C sit or stand · P players · 1 move · 2 support · H hold · Enter send orders · Esc cancel</small>';
   $('btns').innerHTML = buttons().map(b => `<button data-a="${b.id}" class="${b.on ? 'on' : b.primary ? 'primary' : ''}" ${b.dis ? 'disabled' : ''}>${esc(b.label)}</button>`).join('');
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -603,6 +643,7 @@ function doAction(id) {
     case 'force': send({ t: 'force' }); break;
     case 'newgame': send({ t: 'newgame' }); break;
     case 'menu': toggleMenu(); break;
+    case 'sit': if (S.seated != null) standUp(); else sitAt(nearestSeat()); break;
     case 'mute': S.muted = !S.muted; if (NET.stream) NET.stream.getAudioTracks().forEach(t => t.enabled = !S.muted); break;
   }
   refreshUI();
@@ -679,7 +720,9 @@ function pickables() {
   const L = [...room.floors, ...lockButtons];
   if (menu.visible) L.push(menu);
   if (panel.visible) L.push(panel);
+  if (deskPivot.visible) L.push(desk.mesh);
   L.push(S.zone === 'hall' ? main.mesh : minis[S.zone].mesh);
+  if (S.zone === 'hall') for (const st of SEATS) L.push(st.hit);
   return L;
 }
 function handleHit(hit, click) {
@@ -692,7 +735,8 @@ function handleHit(hit, click) {
   else if (u.kind === 'panel') panelHit(hit.uv);
   else if (u.kind === 'lock') { if (S.zone === u.room) send({ t: 'lock', room: u.room, locked: !(S.rooms[u.room] && S.rooms[u.room].locked) }); else toast('Step inside the room to lock it'); }
   else if (u.kind === 'prov' && pid) clickProvince(u.board, pid);
-  else if (u.kind === 'floor') teleport(hit.point);
+  else if (u.kind === 'seat') { if (S.seated === u.seat) standUp(); else sitAt(u.seat); }
+  else if (u.kind === 'floor') { standUp(true); teleport(hit.point); }
 }
 function teleport(pt) {
   const h = new THREE.Vector3(); camera.getWorldPosition(h);
@@ -739,6 +783,7 @@ addEventListener('keydown', e => {
   else if (k === '1') doAction('move');
   else if (k === '2' && isMovement()) doAction('support');
   else if (k === 'h') doAction('hold');
+  else if (k === 'c' && S.zone === 'hall') doAction('sit');
   else if (k === 'enter' && S.game) doAction('submit');
 });
 addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
@@ -975,6 +1020,8 @@ function onState(m) {
     if (prev && m.game.reports && m.game.reports.length) playReports(main, m.game.reports, m.game.units, () => tint(main, m.game.owners));
     else { setUnits(main, m.game.units); tint(main, m.game.owners); }
     for (const k in minis) { setUnits(minis[k], m.game.units); tint(minis[k], m.game.owners); }
+    if (prev && deskPivot.visible && m.game.reports && m.game.reports.length) playReports(desk, m.game.reports, m.game.units, () => tint(desk, m.game.owners));
+    else { setUnits(desk, m.game.units); tint(desk, m.game.owners); }
     if (m.game.winner) toast(POW[m.game.winner].name + ' wins the continent');
     else if (prev) toast(R.phaseName(m.game) + ' begins');
     showLobby(false);
@@ -1134,6 +1181,7 @@ function tick() {
     camera.rotation.set(pitch, 0, 0, 'YXZ');
     const sp = 2.6 * dt, f = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0), r = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
     if (keys.arrowleft || keys.q) rig.rotation.y += 1.8 * dt; if (keys.arrowright || keys.e) rig.rotation.y -= 1.8 * dt;
+    if ((f || r) && S.seated != null) standUp(true);
     if (f || r) { const yaw = rig.rotation.y; tryMove((-Math.sin(yaw) * f + Math.cos(yaw) * r) * sp, (-Math.cos(yaw) * f - Math.sin(yaw) * r) * sp); }
   } else {
     // sticks and pointer rays
@@ -1160,6 +1208,8 @@ function tick() {
     }
     if (hovered !== S.hover) { S.hover = hovered; panelDirty = true; }
   }
+  // walking away from your chair stands you up
+  if (S.seated != null) { const st = SEATS[S.seated], hh = new THREE.Vector3(); camera.getWorldPosition(hh); if (Math.hypot(hh.x - st.x, hh.z - st.z) > 0.7) standUp(true); }
   // keep people out of rooms locked to them, even when they walk in for real
   camera.getWorldPosition(tmpV);
   if (lockedOut(tmpV.x, tmpV.z)) {
@@ -1224,6 +1274,6 @@ for (const k in minis) { minis[k].group.visible = false; setUnits(minis[k], R.in
 rig.position.set(0, 0, 3.6);
 refreshUI();
 renderer.setAnimationLoop(tick);
-const VERSION = 'v7';
+const VERSION = 'v8';
 const vEl = document.createElement('p'); vEl.className = 'note'; vEl.textContent = 'Version ' + VERSION; $('lobby').appendChild(vEl);
-window.__accord = { renderer, scene, rig, camera, S, H, NET, doAction, clickProvince, tick, main, minis, hostHandle, teleport, playReports };
+window.__accord = { sitAt, standUp, desk, deskPivot, renderer, scene, rig, camera, S, H, NET, doAction, clickProvince, tick, main, minis, hostHandle, teleport, playReports };
