@@ -1,5 +1,6 @@
 // Accord VR: scene, boards, troops, VR input, online play and voice.
 import * as THREE from 'three';
+import { buildRoom } from './room.js?v=6';
 
 const R = window.Rules, MAP = R.MAP;
 const POW = Object.fromEntries(R.POWERS.map(p => [p.id, p]));
@@ -10,7 +11,7 @@ const SQ3 = Math.sqrt(3);
 const S = {
   name: '', power: null, mode: 'move', sel: null, selBoard: null, supTarget: null,
   orders: {}, adj: { build: [], disband: [] }, submitted: false, game: null, key: '',
-  lobby: { players: [], started: false }, rooms: { N: { locked: false, members: [] }, E: { locked: false, members: [] }, W: { locked: false, members: [] } },
+  lobby: { players: [], started: false }, rooms: { W: { locked: false, members: [] }, E: { locked: false, members: [] }, A: { locked: false, members: [] } },
   plans: {}, zone: 'hall', poses: {}, waiting: [], bots: [], muted: false, hover: null, spawned: false,
 };
 const NET = { myId: 'local', peer: null, isHost: false, online: false, code: '', conns: new Map(), hostConn: null, stream: null };
@@ -33,8 +34,6 @@ camera.position.set(0, 1.6, 0);
 let pitch = -0.55;
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-scene.add(new THREE.HemisphereLight(0xfff0d8, 0x2b2420, 1.4));
-const sun = new THREE.DirectionalLight(0xffe0b0, 1.6); sun.position.set(4, 9, 5); scene.add(sun);
 
 // ------------------------------------------------------------------ helpers
 function canvasTex(w, h, draw) {
@@ -50,51 +49,17 @@ function tween(dur, delay, fn, done) { tweens.push({ t: -delay, dur, fn, done })
 let toastTimer = 0, toastText = '';
 function toast(t) { toastText = t; const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.classList.remove('show'); toastText = ''; panelDirty = true; }, 3200); panelDirty = true; }
 
-// ------------------------------------------------------------------ the hall and rooms
-const woodTex = canvasTex(512, 512, (g, w, h) => {
-  for (let i = 0; i < 8; i++) {
-    const y = i * h / 8; const base = 70 + hash2(i, 3) * 30;
-    g.fillStyle = `rgb(${base + 40},${base + 18},${base - 8})`; g.fillRect(0, y, w, h / 8);
-    g.strokeStyle = 'rgba(30,15,5,.35)'; g.lineWidth = 3; g.strokeRect(0, y, w, h / 8);
-    for (let k = 0; k < 14; k++) { g.strokeStyle = 'rgba(40,20,8,.18)'; g.lineWidth = 1; g.beginPath(); const yy = y + hash2(i, k) * h / 8; g.moveTo(0, yy); g.bezierCurveTo(w / 3, yy + 6, w * 2 / 3, yy - 6, w, yy + 2); g.stroke(); }
-    g.fillStyle = 'rgba(20,10,4,.5)'; g.fillRect(hash2(i, 9) * w, y, 3, h / 8);
-  }
-});
-woodTex.wrapS = woodTex.wrapT = THREE.RepeatWrapping; woodTex.repeat.set(9, 9);
-const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), mat(0xffffff, { map: woodTex, roughness: 0.7 }));
-floor.rotation.x = -Math.PI / 2; floor.userData = { kind: 'floor' }; scene.add(floor);
-
-const wallMat = mat(0x24443d, { roughness: 0.9 });
-const trimMat = mat(0x5a3a22, { roughness: 0.6 });
-const WH = 3.2, WT = 0.3;
+// ------------------------------------------------------------------ the council room (room.js) and its three studies
+const room = buildRoom(scene);
+for (const f of room.floors) f.userData.kind = 'floor';
 function box(w, h, d, m, x, y, z, parent = scene) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); parent.add(b); return b; }
-function wallX(x1, x2, z) { box(x2 - x1, WH, WT, wallMat, (x1 + x2) / 2, WH / 2, z); box(x2 - x1, 0.14, WT + 0.04, trimMat, (x1 + x2) / 2, 0.07, z); }
-function wallZ(z1, z2, x) { box(WT, WH, z2 - z1, wallMat, x, WH / 2, (z1 + z2) / 2); box(WT + 0.04, 0.14, z2 - z1, trimMat, x, 0.07, (z1 + z2) / 2); }
-wallX(-8, -1, -8); wallX(1, 8, -8); wallX(-8, 8, 8);
-wallZ(-8, -1, 8); wallZ(1, 8, 8); wallZ(-8, -1, -8); wallZ(1, 8, -8);
-box(2, WH - 2.3, WT, wallMat, 0, 2.3 + (WH - 2.3) / 2, -8);
-box(WT, WH - 2.3, 2, wallMat, 8, 2.3 + (WH - 2.3) / 2, 0);
-box(WT, WH - 2.3, 2, wallMat, -8, 2.3 + (WH - 2.3) / 2, 0);
-wallX(-3, 3, -13); wallZ(-13, -8, -3); wallZ(-13, -8, 3);
-wallZ(-3, 3, 13); wallX(8, 13, -3); wallX(8, 13, 3);
-wallZ(-3, 3, -13); wallX(-13, -8, -3); wallX(-13, -8, 3);
-
-// night windows on the south wall
-const winTex = canvasTex(256, 384, (g, w, h) => {
-  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0b1a3a'); gr.addColorStop(1, '#27426e'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(255,255,240,${0.3 + hash2(i, 1) * 0.7})`; g.fillRect(hash2(i, 2) * w, hash2(i, 3) * h * 0.8, 2, 2); }
-  g.fillStyle = '#f6efd2'; g.beginPath(); g.arc(w * 0.68, h * 0.22, 26, 0, 7); g.fill();
-  g.fillStyle = '#0b1a3a'; g.beginPath(); g.arc(w * 0.68 + 11, h * 0.22 - 6, 24, 0, 7); g.fill();
-  g.strokeStyle = '#4a3020'; g.lineWidth = 14; g.strokeRect(0, 0, w, h); g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
-});
-for (const x of [-4.5, 0, 4.5]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.1), new THREE.MeshBasicMaterial({ map: winTex })); m.position.set(x, 1.75, 7.84); m.rotation.y = Math.PI; scene.add(m); }
 
 const ROOMS = {
-  N: { name: 'North room', rect: [-3, -13, 3, -8], door: [-1, -8.45, 1, -7.55], table: [0, -10.6], rot: 0 },
-  E: { name: 'East room', rect: [8, -3, 13, 3], door: [7.55, -1, 8.45, 1], table: [10.6, 0], rot: -Math.PI / 2 },
-  W: { name: 'West room', rect: [-13, -3, -8, 3], door: [-8.45, -1, -7.55, 1], table: [-10.6, 0], rot: Math.PI / 2 },
+  W: { name: 'West study', idx: 0, rect: [-7.5, -11.5, -2.5, -6.5], door: [-5.8, -7.0, -4.2, -6.1], table: [-5, -9.2], rot: 0 },
+  E: { name: 'East study', idx: 1, rect: [2.5, -11.5, 7.5, -6.5], door: [4.2, -7.0, 5.8, -6.1], table: [5, -9.2], rot: 0 },
+  A: { name: "Ambassadors' room", idx: 2, rect: [10, -3, 15, 3], door: [9.6, -1, 10.6, 1], table: [12.6, 0], rot: Math.PI / 2 },
 };
-const HALL = [-8, -8, 8, 8];
+const HALL = [-10, -6.5, 10, 6.5];
 const inRect = (r, x, z, m = 0) => x > r[0] + m && x < r[2] - m && z > r[1] + m && z < r[3] - m;
 function zoneAt(x, z) { for (const k in ROOMS) if (inRect(ROOMS[k].rect, x, z)) return k; return 'hall'; }
 function roomOpenTo(k) { const r = S.rooms[k]; return !r || !r.locked || r.members.includes(NET.myId); }
@@ -104,41 +69,47 @@ function lockedOut(x, z) {
   return false;
 }
 function canStand(x, z) {
-  if (Math.hypot(x / 1.75, z / 1.25) < 1) return false; // the main table
+  if (Math.abs(x) < 3.15 && Math.abs(z) < 1.75) return false; // the conference table
   if (inRect(HALL, x, z, 0.25)) return true;
   for (const k in ROOMS) { const r = ROOMS[k]; if (inRect(r.rect, x, z, 0.25) || inRect(r.door, x, z)) return roomOpenTo(k); }
   return false;
 }
 
-// doors, signs, lock buttons
-const doorMat = mat(0x6b4426, { roughness: 0.55 });
+// sliding doors (they slide into the wall), brass signs and lock buttons
+const doorMat = mat(0x4a2a17, { roughness: 0.38 });
 const DOORS = {};
 const lockButtons = [];
 function signTex(k) {
   return canvasTex(512, 128, (g, w, h) => {
-    const r = S.rooms[k]; g.fillStyle = '#1b130c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#e0ad4a'; g.lineWidth = 6; g.strokeRect(4, 4, w - 8, h - 8);
-    g.fillStyle = '#f3ead6'; g.font = '600 44px Cinzel, Georgia, serif'; g.textAlign = 'center'; g.fillText(ROOMS[k].name, w / 2, 58);
-    g.fillStyle = r && r.locked ? '#ff7a6a' : '#8fe0a8'; g.font = '600 32px Inter, sans-serif'; g.fillText(r && r.locked ? 'Locked, private talk' : 'Open', w / 2, 102);
+    const r = S.rooms[k]; const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#d7b168'); gr.addColorStop(1, '#9c7432'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#5b3f14'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
+    g.fillStyle = '#2b1a08'; g.font = '600 40px Cinzel, Georgia, serif'; g.textAlign = 'center'; g.fillText(ROOMS[k].name, w / 2, 56);
+    g.fillStyle = r && r.locked ? '#7a1a12' : '#2c4a22'; g.font = 'italic 600 30px Georgia, serif'; g.fillText(r && r.locked ? 'Locked · in private council' : 'Open', w / 2, 100);
   });
 }
 for (const k in ROOMS) {
-  const isN = k === 'N';
-  const door = box(isN ? 2 : 0.1, 2.3, isN ? 0.1 : 2, doorMat, 0, 1.15, 0);
-  const dx = k === 'N' ? 0 : (k === 'E' ? 8 : -8), dz = k === 'N' ? -8 : 0;
-  door.position.set(dx, 1.15, dz);
-  DOORS[k] = { mesh: door, open: 1, base: new THREE.Vector3(dx, 1.15, dz), slide: isN ? new THREE.Vector3(2.05, 0, 0) : new THREE.Vector3(0, 0, 2.05) };
+  const R0 = ROOMS[k], east = k === 'A';
+  const door = east ? box(0.1, 3.0, 2.0, doorMat, 10.15, 1.5, 0) : box(1.6, 2.6, 0.1, doorMat, R0.table[0], 1.3, -6.65);
+  // panel mouldings on the door leaf
+  const trim = mat(0x6b4121, { roughness: 0.35 });
+  for (const s of [-1, 1]) for (const yy of (east ? [0.9, 2.1] : [0.8, 1.9])) {
+    const p = east ? box(0.03, 0.9, 0.7, trim, 0, 0, 0, door) : box(0.6, 0.85, 0.03, trim, 0, 0, 0, door);
+    if (east) p.position.set(s * 0.06, yy - 1.5, 0.45 * (yy > 1.5 ? 1 : -1)); else p.position.set(0.38 * (yy > 1.5 ? 1 : -1), yy - 1.3, s * 0.06);
+  }
+  DOORS[k] = { mesh: door, open: 1, base: door.position.clone(), slide: east ? new THREE.Vector3(0, 0, 2.1) : new THREE.Vector3(k === 'W' ? 1.7 : -1.7, 0, 0) };
   const tex = signTex(k);
   for (const side of [1, -1]) {
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), new THREE.MeshBasicMaterial({ map: tex }));
-    if (isN) { sign.position.set(0, 2.6, -8 + side * 0.17); sign.rotation.y = side > 0 ? 0 : Math.PI; }
-    else { const s = k === 'E' ? -1 : 1; sign.position.set(dx + s * side * 0.17, 2.6, 0); sign.rotation.y = s * side * Math.PI / 2; }
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.3), new THREE.MeshBasicMaterial({ map: tex }));
+    if (east) { sign.position.set(10.15 - side * 0.17, 3.31, 0); sign.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2; }
+    else { sign.position.set(R0.table[0], 2.95, -6.65 + side * 0.17); sign.rotation.y = side > 0 ? 0 : Math.PI; }
     scene.add(sign);
   }
   DOORS[k].tex = tex;
-  // lock button inside the room next to the door
-  const btn = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.06), mat(0x2f9e5b, { emissive: 0x0c3a1d }));
-  if (isN) { btn.position.set(1.6, 1.3, -8.18); }
-  else { const s = k === 'E' ? 1 : -1; btn.position.set(dx + s * 0.18, 1.3, 1.6); btn.rotation.y = Math.PI / 2; }
+  const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.04, 20), mat(0x2f9e5b, { emissive: 0x0c3a1d, metalness: 0.3, roughness: 0.4 }));
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.32, 0.02), mat(0xc49a4a, { metalness: 0.8, roughness: 0.3 }));
+  if (east) { btn.position.set(10.34, 1.35, 1.35); btn.rotation.z = Math.PI / 2; plate.position.set(10.31, 1.35, 1.35); plate.rotation.y = Math.PI / 2; }
+  else { const x = R0.table[0] + (k === 'W' ? 1.15 : -1.15); btn.position.set(x, 1.35, -6.84); btn.rotation.x = Math.PI / 2; plate.position.set(x, 1.35, -6.81); }
+  scene.add(plate);
   btn.userData = { kind: 'lock', room: k }; scene.add(btn); lockButtons.push(btn); DOORS[k].btn = btn;
 }
 function updateDoors() {
@@ -150,64 +121,111 @@ function updateDoors() {
   panelDirty = true;
 }
 
-// tables and lamps
-function table(w, d, h, x, z, rot = 0) {
-  const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = rot; scene.add(g);
-  box(w, 0.07, d, trimMat, 0, h, 0, g);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(0.09, h, 0.09, trimMat, sx * (w / 2 - 0.15), h / 2, sz * (d / 2 - 0.15), g);
-  const shade = new THREE.Mesh(new THREE.ConeGeometry(0.4, 0.3, 24, 1, true), mat(0x2a1a10, { side: THREE.DoubleSide }));
-  shade.position.set(0, 2.75, 0); g.add(shade);
-  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffd9a0 })); bulb.position.set(0, 2.62, 0); g.add(bulb);
-  const light = new THREE.PointLight(0xffc98a, 6, 7, 1.2); light.position.set(0, 2.55, 0); g.add(light);
-  return g;
-}
-table(3.3, 2.3, 0.82, 0, 0);
-for (const k in ROOMS) {
-  const r = ROOMS[k]; table(1.6, 1.25, 0.8, r.table[0], r.table[1], r.rot);
-  const rug = new THREE.Mesh(new THREE.CircleGeometry(1.9, 40), mat(0x5b2430, { roughness: 1 })); rug.rotation.x = -Math.PI / 2; rug.position.set(r.table[0], 0.005, r.table[1]); scene.add(rug);
-}
-const hallRug = new THREE.Mesh(new THREE.CircleGeometry(3.6, 60), mat(0x173d4a, { roughness: 1 })); hallRug.rotation.x = -Math.PI / 2; hallRug.position.y = 0.004; scene.add(hallRug);
-
-// ------------------------------------------------------------------ board geometry (shared by every board)
-const CELLS = Object.values(MAP.provs).map(p => ({ p, x: SQ3 * (p.c + 0.5 * (p.r & 1)), z: 1.5 * p.r }));
-const bx = CELLS.map(c => c.x), bz = CELLS.map(c => c.z);
-const CX = (Math.min(...bx) + Math.max(...bx)) / 2, CZ = (Math.min(...bz) + Math.max(...bz)) / 2;
-const BW = Math.max(...bx) - Math.min(...bx) + 2.4, BD = Math.max(...bz) - Math.min(...bz) + 2.6;
-const PGEO = {}, PC = {};
+// ------------------------------------------------------------------ the antique map (shared geometry, one merged mesh per board)
+const cellX = (r, c) => SQ3 * (c + 0.5 * (r & 1)), cellZ = r => 1.5 * r;
+const allX = MAP.cells.map(c => cellX(c.r, c.c)), allZ = MAP.cells.map(c => cellZ(c.r));
+const CX = (Math.min(...allX) + Math.max(...allX)) / 2, CZ = (Math.min(...allZ) + Math.max(...allZ)) / 2;
+const BW = Math.max(...allX) - Math.min(...allX) + 3.4, BD = Math.max(...allZ) - Math.min(...allZ) + 3.6;
+const LAND_H = 0.16, SEA_H = 0.05;
 function jit(x, z, a) { const kx = Math.round(x * 64), kz = Math.round(z * 64); return [x + (hash2(kx, kz) - 0.5) * 2 * a, z + (hash2(kz + 17, kx + 5) - 0.5) * 2 * a]; }
-for (const c of CELLS) {
-  const pts = [];
+// 12 outline points of a cell: corner, edge midpoint, corner, ... (shared points are jittered identically)
+function cellPts(r, c) {
+  const x = cellX(r, c), z = cellZ(r), pts = [];
   for (let i = 0; i < 6; i++) {
     const a0 = (30 + 60 * i) * Math.PI / 180, a1 = (30 + 60 * (i + 1)) * Math.PI / 180;
-    const p0 = [c.x + Math.cos(a0), c.z + Math.sin(a0)], p1 = [c.x + Math.cos(a1), c.z + Math.sin(a1)];
-    pts.push(jit(p0[0], p0[1], 0.2), jit((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0.14));
+    const p0 = [x + Math.cos(a0), z + Math.sin(a0)], p1 = [x + Math.cos(a1), z + Math.sin(a1)];
+    pts.push(jit(p0[0], p0[1], 0.2), jit((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, 0.16));
   }
-  const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(c.x - CX + (x - c.x) * 0.95, -((c.z - CZ) + (z - c.z) * 0.95))));
-  const h = c.p.land ? 0.3 : 0.1;
-  const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1 });
-  g.rotateX(-Math.PI / 2);
-  PGEO[c.p.id] = g;
-  PC[c.p.id] = new THREE.Vector3(c.x - CX, h + 0.03, c.z - CZ);
+  return pts.map(([a, b]) => [a - CX, b - CZ]);
 }
+// neighbour across edge i (corner i to corner i+1)
+function edgeNb(r, c, i) { const o = r & 1; return [[r + 1, c + o], [r + 1, c - 1 + o], [r, c - 1], [r - 1, c - 1 + o], [r - 1, c + o], [r, c + 1]][i]; }
+const PC = {}, PT = {}, PRANGE = {};
+const MAPGEO = (() => {
+  const pos = [], nor = [], tri = [];
+  let vi = 0;
+  for (const id in MAP.provs) {
+    const p = MAP.provs[id], h = p.land ? LAND_H : SEA_H, start = vi;
+    for (const [r, c] of p.cells) {
+      const pts = cellPts(r, c);
+      const shape = new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)));
+      const g = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 1 }).toNonIndexed();
+      g.rotateX(-Math.PI / 2); g.computeVertexNormals();
+      pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array);
+      vi += g.attributes.position.count; g.dispose();
+    }
+    PRANGE[id] = [start, vi];
+    for (let t = start / 3; t < vi / 3; t++) tri.push(id);
+    const [sr, sc] = [p.r, p.c];
+    PC[id] = new THREE.Vector3(cellX(sr, sc) - CX, h + 0.02, cellZ(sr) - CZ);
+    const other = p.cells.find(([r, c]) => r !== sr || c !== sc);
+    PT[id] = other ? new THREE.Vector3(cellX(other[0], other[1]) - CX, h, cellZ(other[0]) - CZ) : PC[id].clone().add(new THREE.Vector3(-0.5, -0.02, -0.4));
+  }
+  // ink borders as thin flat strips: coast (dark, wide), land border (brown), sea border (faint)
+  const strips = { coast: [], land: [], sea: [] };
+  const seen = new Set();
+  for (const cell of MAP.cells) {
+    const pts = cellPts(cell.r, cell.c), me = MAP.provs[cell.prov];
+    for (let i = 0; i < 6; i++) {
+      const [nr, nc] = edgeNb(cell.r, cell.c, i); const nid = MAP.owner[nr + ',' + nc];
+      if (!nid || nid === cell.prov) continue;
+      const key = [cell.r, cell.c, nr, nc].join(); const rk = [nr, nc, cell.r, cell.c].join();
+      if (seen.has(rk)) continue; seen.add(key);
+      const other = MAP.provs[nid]; const kind = me.land !== other.land ? 'coast' : me.land ? 'land' : 'sea';
+      const y = (me.land || other.land ? LAND_H : SEA_H) + 0.004;
+      strips[kind].push([pts[2 * i], pts[2 * i + 1], y], [pts[2 * i + 1], pts[(2 * i + 2) % 12], y]);
+    }
+  }
+  const stripGeo = (segs, w) => {
+    const a = [];
+    for (const [p, q, y] of segs) {
+      const dx = q[0] - p[0], dz = q[1] - p[1], L = Math.hypot(dx, dz) || 1, nx = -dz / L * w / 2, nz = dx / L * w / 2;
+      const P = [[p[0] + nx, p[1] + nz], [p[0] - nx, p[1] - nz], [q[0] - nx, q[1] - nz], [q[0] + nx, q[1] + nz]];
+      for (const k of [0, 1, 2, 0, 2, 3]) a.push(P[k][0], y, P[k][1]);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); return g;
+  };
+  return {
+    pos: new THREE.Float32BufferAttribute(pos, 3), nor: new THREE.Float32BufferAttribute(nor, 3), tri,
+    coast: stripGeo(strips.coast, 0.11), land: stripGeo(strips.land, 0.06), sea: stripGeo(strips.sea, 0.04), count: vi,
+  };
+})();
 function baseColor(p) {
   const v = hash2(p.r * 7 + 1, p.c * 3 + 2);
-  return p.land ? new THREE.Color().setHSL(0.11 + v * 0.03, 0.42, 0.66 + v * 0.07) : new THREE.Color().setHSL(0.54 + v * 0.02, 0.5, 0.33 + v * 0.06);
+  return p.land ? new THREE.Color().setHSL(0.105 + v * 0.02, 0.45, 0.72 + v * 0.06) : new THREE.Color().setHSL(0.56 + v * 0.02, 0.34, 0.52 + v * 0.05);
 }
-const labelCache = {};
-function labelTex(name) {
-  if (labelCache[name]) return labelCache[name];
-  return (labelCache[name] = canvasTex(256, 64, (g, w, h) => {
-    g.font = '600 34px Cinzel, Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.lineWidth = 6; g.strokeStyle = 'rgba(255,248,230,.75)'; g.strokeText(name, w / 2, h / 2); g.fillStyle = '#2b1d10'; g.fillText(name, w / 2, h / 2);
-  }));
-}
-const seaLabelCache = {};
-function seaLabelTex(name) {
-  if (seaLabelCache[name]) return seaLabelCache[name];
-  return (seaLabelCache[name] = canvasTex(256, 64, (g, w, h) => {
-    g.font = 'italic 600 28px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = 'rgba(220,240,255,.85)'; g.fillText(name, w / 2, h / 2);
-  }));
-}
+// one label atlas for the whole map: 1 draw call per board
+const LABELS = (() => {
+  const ids = Object.keys(MAP.provs), cols = 8, cw = 256, ch = 56, rows = Math.ceil(ids.length / cols);
+  const tex = canvasTex(cols * cw, rows * ch, (g) => {
+    ids.forEach((id, i) => {
+      const p = MAP.provs[id], x = (i % cols) * cw + cw / 2, y = Math.floor(i / cols) * ch + ch / 2;
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      if (p.land) { g.font = (p.sc ? '700 ' : '600 ') + '30px Cinzel, Georgia, serif'; g.lineWidth = 5; g.strokeStyle = 'rgba(246,234,204,.8)'; g.strokeText(p.name, x, y); g.fillStyle = '#3a2512'; g.fillText(p.name, x, y); }
+      else { g.font = 'italic 600 28px Georgia, serif'; g.fillStyle = 'rgba(28,52,58,.85)'; g.fillText(p.name, x, y); }
+    });
+  });
+  const a = [], uv = [];
+  ids.forEach((id, i) => {
+    const p = MAP.provs[id], c = PC[id], w = 1.7, hh = 0.37, x0 = c.x - w / 2, x1 = c.x + w / 2, z0 = c.z + 0.42, z1 = z0 + hh, y = (p.land ? LAND_H : SEA_H) + 0.008;
+    const u0 = (i % cols) / cols, u1 = u0 + 1 / cols, v1 = 1 - Math.floor(i / cols) / rows, v0 = v1 - 1 / rows;
+    const P = [[x0, z0, u0, v1], [x0, z1, u0, v0], [x1, z1, u1, v0], [x1, z0, u1, v1]];
+    for (const k of [0, 1, 2, 0, 2, 3]) { a.push(P[k][0], y, P[k][1]); uv.push(P[k][2], P[k][3]); }
+  });
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return { g, m: new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }) };
+})();
+// parchment sheet under the map
+const sheetTex = canvasTex(1024, 704, (g, w, h) => {
+  const gr = g.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, w * 0.7); gr.addColorStop(0, '#ead9b0'); gr.addColorStop(1, '#b8955e'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(120,80,30,${0.03 + hash2(i, 4) * 0.05})`; g.beginPath(); g.arc(hash2(i, 1) * w, hash2(i, 2) * h, 10 + hash2(i, 3) * 60, 0, 7); g.fill(); }
+  g.strokeStyle = '#5a3d1c'; g.lineWidth = 6; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 2; g.strokeRect(24, 24, w - 48, h - 48);
+  g.fillStyle = '#4a3016'; g.font = '700 26px Cinzel, Georgia, serif'; g.textAlign = 'center'; g.fillText('EUROPA · ANNO MCM', w / 2, h - 34);
+  // compass rose
+  g.save(); g.translate(w - 70, 70); g.strokeStyle = '#5a3d1c'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 34, 0, 7); g.stroke();
+  for (let i = 0; i < 8; i++) { g.rotate(Math.PI / 4); g.fillStyle = i % 2 ? '#7a5428' : '#3a2512'; g.beginPath(); g.moveTo(0, -46 + (i % 2) * 14); g.lineTo(6, 0); g.lineTo(-6, 0); g.fill(); }
+  g.restore();
+});
 
 // troop pieces
 const UG = {
@@ -230,7 +248,7 @@ const UG = {
 }
 const UM = {
   skin: mat(0xe8c39e), metal: mat(0x7c8288, { metalness: 0.6, roughness: 0.35 }), wood: mat(0x6b4426, { roughness: 0.6 }),
-  gold: mat(0xe2b04a, { metalness: 0.7, roughness: 0.3 }), stone: mat(0xbfb6a2, { roughness: 0.7 }), cloth: mat(0xf2ead8, { side: THREE.DoubleSide }),
+  gold: mat(0xe2b04a, { metalness: 0.7, roughness: 0.3 }), paper: mat(0xd2bb8c, { roughness: 0.95 }), stone: mat(0xbfb6a2, { roughness: 0.7 }), cloth: mat(0xf2ead8, { side: THREE.DoubleSide }),
 };
 const PM = {}, PF = {};
 for (const p of R.POWERS) { PM[p.id] = mat(p.color, { roughness: 0.5 }); PF[p.id] = mat(p.color, { side: THREE.DoubleSide, roughness: 0.6 }); }
@@ -290,43 +308,63 @@ function drawOrderSet(layer, orders, colorOf, op, unitsMap) {
 
 // ------------------------------------------------------------------ boards
 const boards = [];
-function makeBoard(kind, room, width, pos, rot) {
-  const b = { kind, room, group: new THREE.Group(), meshes: {}, list: [], units: {}, scale: width / BW };
-  b.group.position.copy(pos); b.group.rotation.y = rot; b.group.scale.setScalar(b.scale); scene.add(b.group);
-  const slab = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.6, 0.25, BD + 0.6), mat(0x2b1d12, { roughness: 0.6 })); slab.position.y = -0.125; b.group.add(slab);
-  const edge = new THREE.Mesh(new THREE.BoxGeometry(BW + 0.9, 0.12, BD + 0.9), UM.gold); edge.position.y = -0.2; b.group.add(edge);
-  for (const c of CELLS) {
-    const p = c.p; const m = new THREE.Mesh(PGEO[p.id], mat(baseColor(p), { roughness: p.land ? 0.85 : 0.35, metalness: p.land ? 0 : 0.1 }));
-    m.userData = { kind: 'prov', board: b, id: p.id, base: baseColor(p), sea: !p.land, phase: hash2(p.r, p.c) * 6 };
-    b.group.add(m); b.meshes[p.id] = m; b.list.push(m);
-    if (p.sc) {
-      const t = new THREE.Group(); t.position.copy(PC[p.id]).add(new THREE.Vector3(-0.42, -0.03, -0.32));
-      const tw = new THREE.Mesh(UG.tower, p.home ? UM.gold : UM.stone); tw.position.y = 0.16; t.add(tw);
-      const rf = new THREE.Mesh(UG.roof, UM.gold); rf.position.y = 0.41; t.add(rf);
-      b.group.add(t);
-    }
-    if (kind === 'main') {
-      const lab = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.33), new THREE.MeshBasicMaterial({ map: p.land ? labelTex(p.name) : seaLabelTex(p.name), transparent: true, depthWrite: false }));
-      lab.rotation.x = -Math.PI / 2; lab.position.copy(PC[p.id]).add(new THREE.Vector3(0, 0.01, 0.6)); b.group.add(lab);
-    }
+const inkCoast = new THREE.MeshBasicMaterial({ color: 0x3b2614, side: THREE.DoubleSide }), inkLand = new THREE.MeshBasicMaterial({ color: 0x7a5530, side: THREE.DoubleSide }), inkSea = new THREE.MeshBasicMaterial({ color: 0x4d6e78, side: THREE.DoubleSide });
+const towerGeo = (() => {
+  const parts = [];
+  for (const id in MAP.provs) {
+    const p = MAP.provs[id]; if (!p.sc) continue;
+    const at = PT[id];
+    const tw = UG.tower.clone().toNonIndexed(); tw.translate(at.x, at.y + 0.16, at.z); parts.push(tw);
+    const rf = UG.roof.clone().toNonIndexed(); rf.translate(at.x, at.y + 0.41, at.z); parts.push(rf);
   }
+  return mergeGeos(parts);
+})();
+function mergeGeos(list) {
+  let n = 0; for (const g of list) { if (!g.attributes.normal) g.computeVertexNormals(); n += g.attributes.position.count; }
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3); let o = 0;
+  for (const g of list) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); return out;
+}
+function makeBoard(kind, roomKey, width, pos, rot) {
+  const b = { kind, room: roomKey, group: new THREE.Group(), units: {}, scale: width / BW, owners: {}, hl: {} };
+  b.group.position.copy(pos); b.group.rotation.y = rot; b.group.scale.setScalar(b.scale); scene.add(b.group);
+  const sheet = new THREE.Mesh(new THREE.BoxGeometry(BW, 0.04, BD), [UM.paper, UM.paper, new THREE.MeshStandardMaterial({ map: sheetTex, roughness: 0.9 }), UM.paper, UM.paper, UM.paper]);
+  sheet.position.y = -0.02; b.group.add(sheet);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', MAPGEO.pos); geo.setAttribute('normal', MAPGEO.nor);
+  b.colors = new THREE.Float32BufferAttribute(new Float32Array(MAPGEO.count * 3), 3); geo.setAttribute('color', b.colors);
+  b.mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+  b.mesh.userData = { kind: 'prov', board: b }; b.group.add(b.mesh);
+  for (const [g, m] of [[MAPGEO.coast, inkCoast], [MAPGEO.land, inkLand], [MAPGEO.sea, inkSea]]) b.group.add(new THREE.Mesh(g, m));
+  b.group.add(new THREE.Mesh(towerGeo, UM.gold));
+  if (kind === 'main') b.group.add(new THREE.Mesh(LABELS.g, LABELS.m));
   b.unitLayer = new THREE.Group(); b.orderLayer = new THREE.Group(); b.revealLayer = new THREE.Group(); b.planLayer = new THREE.Group();
   b.group.add(b.unitLayer, b.orderLayer, b.revealLayer, b.planLayer);
-  boards.push(b); return b;
+  boards.push(b); tint(b, {}); return b;
 }
-const main = makeBoard('main', null, 2.95, new THREE.Vector3(0, 0.88, 0), 0);
+function provColor(b, id) {
+  const p = MAP.provs[id], c = baseColor(p);
+  const ow = b.owners[id];
+  if (p.sc && ow) c.lerp(new THREE.Color(POW[ow].color), 0.55);
+  else if (p.land && p.home && !ow) c.lerp(new THREE.Color(POW[p.home].color), 0.15);
+  const h = b.hl[id];
+  if (h === 'sel') c.lerp(new THREE.Color(0xffd25a), 0.55); else if (h === 'sup') c.lerp(new THREE.Color(0x6fb6ff), 0.5); else if (h === 'hover') c.multiplyScalar(1.18);
+  return c;
+}
+function paintProv(b, id) {
+  const [s, e] = PRANGE[id], c = provColor(b, id), a = b.colors.array;
+  for (let i = s; i < e; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+  b.colors.needsUpdate = true;
+}
+function tint(b, owners) { b.owners = owners || {}; for (const id in MAP.provs) paintProv(b, id); }
+function setHighlights(b, want) {
+  const ids = new Set([...Object.keys(b.hl), ...Object.keys(want)]);
+  for (const id of ids) if (b.hl[id] !== want[id]) { if (want[id]) b.hl[id] = want[id]; else delete b.hl[id]; paintProv(b, id); }
+}
+const main = makeBoard('main', null, 4.2, new THREE.Vector3(0, 0.79, 0), 0);
 const minis = {};
-for (const k in ROOMS) { const r = ROOMS[k]; minis[k] = makeBoard('mini', k, 1.4, new THREE.Vector3(r.table[0], 0.86, r.table[1]), r.rot); }
-
-function tint(b, owners) {
-  for (const id in b.meshes) {
-    const m = b.meshes[id], p = MAP.provs[id];
-    const c = m.userData.base.clone();
-    if (p.sc && owners && owners[id]) c.lerp(new THREE.Color(POW[owners[id]].color), 0.6);
-    m.material.color.copy(c);
-  }
-}
-function placeUnit(b, prov, obj) { obj.position.copy(PC[prov]); obj.position.x += 0.12; obj.userData.prov = prov; }
+for (const k in ROOMS) { const r = ROOMS[k]; minis[k] = makeBoard('mini', k, 1.4, new THREE.Vector3(r.table[0], 0.79, r.table[1]), r.rot); }
+const US = b => b.kind === 'main' ? 1.5 : 2.4;
+function placeUnit(b, prov, obj) { obj.position.copy(PC[prov]); obj.position.x += 0.12; obj.userData.prov = prov; obj.scale.setScalar(US(b)); }
 function setUnits(b, units) {
   const keep = {};
   for (const prov in b.units) {
@@ -334,7 +372,7 @@ function setUnits(b, units) {
     if (u && u.p === o.userData.p && u.k === o.userData.k) keep[prov] = o; else b.unitLayer.remove(o);
   }
   for (const prov in units) {
-    if (keep[prov]) { placeUnit(b, prov, keep[prov]); keep[prov].scale.setScalar(1); continue; }
+    if (keep[prov]) { placeUnit(b, prov, keep[prov]); continue; }
     const o = makeUnit(units[prov], b.kind !== 'main'); placeUnit(b, prov, o); b.unitLayer.add(o); keep[prov] = o;
   }
   b.units = keep;
@@ -356,7 +394,7 @@ function playReports(b, reports, finalUnits, done) {
       const obj = disp[a.from];
       if (a.kind === 'build') {
         const o = makeUnit(a.u, b.kind !== 'main'); placeUnit(b, a.from, o); o.scale.setScalar(0.001); b.unitLayer.add(o); next[a.from] = o;
-        tween(0.8, t, k => o.scale.setScalar(Math.max(0.001, k))); tail = Math.max(tail, 0.8); continue;
+        tween(0.8, t, k => o.scale.setScalar(Math.max(0.001, k) * US(b))); tail = Math.max(tail, 0.8); continue;
       }
       if (!obj) continue;
       const A = PC[a.from].clone(), B = a.to ? PC[a.to].clone() : null;
@@ -378,7 +416,7 @@ function playReports(b, reports, finalUnits, done) {
         }, () => { obj.rotation.z = 0; placeUnit(b, a.from, obj); });
         tail = Math.max(tail, 1.3);
       } else if (a.kind === 'disband') {
-        tween(1.0, t + 1.4, k => { obj.scale.setScalar(Math.max(0.001, 1 - k)); obj.rotation.y = k * 4; obj.position.y = A.y - k * 0.3; }, () => b.unitLayer.remove(obj));
+        tween(1.0, t + 1.4, k => { obj.scale.setScalar(Math.max(0.001, 1 - k) * US(b)); obj.rotation.y = k * 4; obj.position.y = A.y - k * 0.3; }, () => b.unitLayer.remove(obj));
         tail = Math.max(tail, 2.4);
       }
     }
@@ -521,6 +559,7 @@ function drawPanel() {
   g.fillStyle = '#f3ead6'; g.font = '600 26px Inter, sans-serif'; g.textBaseline = 'top';
   let y = 30; for (const l of infoLines()) { g.fillText(l.slice(0, 44), 22, y); y += 32; }
   g.fillStyle = '#e0ad4a'; g.font = '600 22px Inter, sans-serif'; g.fillText((S.hover ? MAP.provs[S.hover].name : '') + (toastText ? (S.hover ? ' · ' : '') + toastText : '').slice(0, 60), 22, y + 2);
+  g.fillStyle = '#b8ab90'; g.font = '500 19px Inter, sans-serif'; g.fillText('Y: players · A: move/support · B: cancel', 22, y + 34);
   panelRects = []; const bs = buttons(); const cols = 3, bw = (PW - 44 - 16 * (cols - 1)) / cols, bh = 56;
   const y0 = PH - 22 - Math.ceil(bs.length / cols) * (bh + 12) + 12;
   bs.forEach((b, i) => {
@@ -538,13 +577,19 @@ function panelHit(uv) {
   if (r && !r.b.dis) doAction(r.b.id);
 }
 function refreshUI() {
-  panelDirty = true;
+  panelDirty = true; menuDirty = true;
   $('info').innerHTML = infoLines().map((l, i) => i === 0 ? '<b>' + esc(l) + '</b>' : esc(l)).join('<br>');
   $('btns').innerHTML = buttons().map(b => `<button data-a="${b.id}" class="${b.on ? 'on' : b.primary ? 'primary' : ''}" ${b.dis ? 'disabled' : ''}>${esc(b.label)}</button>`).join('');
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 $('btns').addEventListener('click', e => { const a = e.target.closest('button'); if (a) doAction(a.dataset.a); });
 function doAction(id) {
+  if (id.includes(':')) {
+    const [verb, arg] = id.split(':');
+    if (verb === 'claim') send({ t: 'claim', power: arg || null });
+    if (verb === 'boton' || verb === 'botoff') send({ t: 'botplay', power: arg, on: verb === 'boton' });
+    menuDirty = true; refreshUI(); return;
+  }
   switch (id) {
     case 'move': S.mode = 'move'; S.supTarget = null; break;
     case 'support': S.mode = 'support'; S.sel = null; S.supTarget = null; toast('Click the unit that gives support'); break;
@@ -556,27 +601,96 @@ function doAction(id) {
     case 'useplan': usePlan(); break;
     case 'force': send({ t: 'force' }); break;
     case 'newgame': send({ t: 'newgame' }); break;
+    case 'menu': toggleMenu(); break;
     case 'mute': S.muted = !S.muted; if (NET.stream) NET.stream.getAudioTracks().forEach(t => t.enabled = !S.muted); break;
   }
   refreshUI();
 }
 
+// ------------------------------------------------------------------ the Players menu in VR (X or Y on the left controller)
+const MW = 1024, MH = 800;
+const menuTex = canvasTex(MW, MH, () => { });
+const menu = new THREE.Mesh(new THREE.PlaneGeometry(1.0, MH / MW), new THREE.MeshBasicMaterial({ map: menuTex, transparent: true, depthTest: false }));
+menu.renderOrder = 10; menu.userData = { kind: 'menu' }; menu.visible = false; scene.add(menu);
+let menuDirty = true, menuRects = [];
+function drawMenu() {
+  const g = menuTex.userData.ctx; g.clearRect(0, 0, MW, MH); menuRects = [];
+  g.fillStyle = 'rgba(30,18,10,.95)'; g.beginPath(); g.roundRect(4, 4, MW - 8, MH - 8, 30); g.fill();
+  g.strokeStyle = '#c9a050'; g.lineWidth = 4; g.beginPath(); g.roundRect(14, 14, MW - 28, MH - 28, 24); g.stroke();
+  g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillStyle = '#e8c477'; g.font = '700 46px Cinzel, Georgia, serif'; g.fillText('Players', 44, 62);
+  g.fillStyle = '#d9cfb8'; g.font = '500 26px Inter, sans-serif';
+  g.fillText((NET.online ? 'Room ' + NET.code : 'Practice game') + (S.game ? ' · ' + R.phaseName(S.game) : ''), 300, 64);
+  const btn = (x, y, w, h, b) => {
+    g.fillStyle = b.primary ? '#e0ad4a' : '#5a3a1f'; g.beginPath(); g.roundRect(x, y, w, h, 12); g.fill();
+    g.fillStyle = b.primary ? '#2a1a08' : '#f3ead6'; g.font = '600 24px Inter, sans-serif'; g.textAlign = 'center'; g.fillText(b.label, x + w / 2, y + h / 2); g.textAlign = 'left';
+    menuRects.push({ x, y, w, h, b });
+  };
+  let y = 112;
+  for (const r of seatRows()) {
+    g.fillStyle = r.isMe ? 'rgba(224,173,74,.16)' : 'rgba(255,255,255,.04)'; g.fillRect(30, y, MW - 60, 78);
+    g.fillStyle = r.pw.color; g.beginPath(); g.arc(62, y + 39, 16, 0, 7); g.fill();
+    g.fillStyle = '#f3ead6'; g.font = '700 27px Cinzel, Georgia, serif'; g.fillText(r.pw.name, 92, y + 25);
+    g.font = '500 24px Inter, sans-serif'; g.fillStyle = r.offline ? '#ff9a85' : '#d9cfb8';
+    g.fillText((r.who + (r.st ? ' · ' + r.st : '')).slice(0, 52), 92, y + 57);
+    let bx = MW - 44;
+    for (const b of r.btns.slice().reverse()) { const w = 200; bx -= w; btn(bx, y + 14, w, 50, b); bx -= 12; }
+    y += 86;
+  }
+  const foot = [{ id: 'closemenu', label: 'Close', primary: true }];
+  if (NET.online && NET.hasMic) foot.push({ id: 'mute', label: S.muted ? 'Unmute mic' : 'Mute mic' });
+  if (NET.isHost && S.game && !S.game.winner && NET.online) foot.push({ id: 'force', label: 'Resolve now' });
+  if (NET.isHost && S.game && S.game.winner) foot.push({ id: 'newgame', label: 'New game' });
+  foot.push({ id: 'exitvr', label: 'Leave VR' });
+  let fx = 44; for (const b of foot) { btn(fx, MH - 92, 220, 60, b); fx += 236; }
+  g.fillStyle = '#b8ab90'; g.font = '500 20px Inter, sans-serif'; g.fillText('Y or X: this menu · A: move or support · B: cancel', 44, MH - 118);
+  menuTex.needsUpdate = true;
+}
+function menuHit(uv) {
+  const x = uv.x * MW, y = (1 - uv.y) * MH;
+  const r = menuRects.find(r => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+  if (!r) return;
+  if (r.b.id === 'closemenu') { menu.visible = false; return; }
+  if (r.b.id === 'exitvr') { const sn = renderer.xr.getSession(); if (sn) sn.end(); menu.visible = false; return; }
+  doAction(r.b.id);
+}
+function toggleMenu() {
+  if (menu.visible) { menu.visible = false; return; }
+  const h = new THREE.Vector3(), f = new THREE.Vector3(); camera.getWorldPosition(h); camera.getWorldDirection(f); f.y = 0; f.normalize();
+  menu.position.copy(h).addScaledVector(f, 1.1); menu.position.y = h.y - 0.08; menu.lookAt(h.x, menu.position.y, h.z);
+  menu.visible = true; menuDirty = true;
+}
+function pollButtons(st) {
+  const gp = st.src && st.src.gamepad; if (!gp) return;
+  st.prev = st.prev || [];
+  gp.buttons.forEach((b, i) => {
+    const was = st.prev[i]; st.prev[i] = b.pressed;
+    if (!b.pressed || was) return;
+    if (st.hand === 'left' && (i === 4 || i === 5)) toggleMenu();
+    if (st.hand === 'right' && i === 4 && isMovement()) doAction(S.mode === 'move' ? 'support' : 'move');
+    if (st.hand === 'right' && i === 5) { if (menu.visible) menu.visible = false; else { S.sel = null; S.supTarget = null; S.mode = 'move'; toast('Selection cleared'); refreshUI(); } }
+  });
+}
+
 // ------------------------------------------------------------------ input: desktop
 const raycaster = new THREE.Raycaster();
 function pickables() {
-  const L = [floor, ...lockButtons];
+  const L = [...room.floors, ...lockButtons];
+  if (menu.visible) L.push(menu);
   if (panel.visible) L.push(panel);
-  if (S.zone === 'hall') L.push(...main.list); else L.push(...minis[S.zone].list);
+  L.push(S.zone === 'hall' ? main.mesh : minis[S.zone].mesh);
   return L;
 }
 function handleHit(hit, click) {
   if (!hit) { S.hover = null; return; }
   const u = hit.object.userData;
-  S.hover = u.kind === 'prov' ? u.id : null;
+  const pid = u.kind === 'prov' ? MAPGEO.tri[hit.faceIndex] : null;
+  S.hover = pid;
   if (!click) return;
-  if (u.kind === 'panel') panelHit(hit.uv);
+  if (u.kind === 'menu') menuHit(hit.uv);
+  else if (u.kind === 'panel') panelHit(hit.uv);
   else if (u.kind === 'lock') { if (S.zone === u.room) send({ t: 'lock', room: u.room, locked: !(S.rooms[u.room] && S.rooms[u.room].locked) }); else toast('Step inside the room to lock it'); }
-  else if (u.kind === 'prov') clickProvince(u.board, u.id);
+  else if (u.kind === 'prov' && pid) clickProvince(u.board, pid);
   else if (u.kind === 'floor') teleport(hit.point);
 }
 function teleport(pt) {
@@ -645,7 +759,7 @@ function castFrom(st) {
   return raycaster.intersectObjects(L, false)[0];
 }
 renderer.xr.addEventListener('sessionstart', () => { panel.visible = true; attachPanel(); $('hud').hidden = true; camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0); });
-renderer.xr.addEventListener('sessionend', () => { panel.visible = false; $('hud').hidden = !S.game; camera.position.set(0, 1.6, 0); });
+renderer.xr.addEventListener('sessionend', () => { panel.visible = false; menu.visible = false; $('hud').hidden = !S.game; camera.position.set(0, 1.6, 0); });
 let xrOK = false;
 function setVRButtons() { for (const id of ['vrb', 'vrb2']) $(id).hidden = !xrOK; }
 if (navigator.xr && navigator.xr.isSessionSupported) navigator.xr.isSessionSupported('immersive-vr').then(ok => { xrOK = ok; setVRButtons(); }).catch(() => setVRButtons()); else setVRButtons();
@@ -709,8 +823,8 @@ function sendTo(id, m) { if (id === NET.myId) clientHandle(m); else { const c = 
 function broadcast(m) { clientHandle(m); for (const c of NET.conns.values()) if (c.open) c.send(m); }
 
 // host side
-const H = { players: {}, game: null, orders: {}, adj: {}, submitted: {}, bots: new Set(), rooms: { N: { locked: false, members: [] }, E: { locked: false, members: [] }, W: { locked: false, members: [] } }, plans: { N: {}, E: {}, W: {} }, started: false };
-function lobbyMsg() { return { t: 'lobby', started: H.started, code: NET.code, players: Object.entries(H.players).map(([id, p]) => ({ id, name: p.name, power: p.power, offline: !!p.offline })) }; }
+const H = { awayBots: new Set(), players: {}, game: null, orders: {}, adj: {}, submitted: {}, bots: new Set(), rooms: { W: { locked: false, members: [] }, E: { locked: false, members: [] }, A: { locked: false, members: [] } }, plans: { W: {}, E: {}, A: {} }, started: false };
+function lobbyMsg() { return { t: 'lobby', started: H.started, code: NET.code, bots: [...H.bots], awayBots: [...H.awayBots], players: Object.entries(H.players).map(([id, p]) => ({ id, name: p.name, power: p.power, offline: !!p.offline, zone: p.zone || 'hall' })) }; }
 function pushLobby() { broadcast(lobbyMsg()); }
 function humans() { const g = H.game; return [...new Set(Object.values(H.players).filter(p => p.power && !H.bots.has(p.power)).map(p => p.power))].filter(pw => g && R.alive(g, pw)); }
 function waitingList() {
@@ -734,7 +848,10 @@ function hostHandle(from, m) {
   switch (m.t) {
     case 'hello': {
       const old = Object.entries(H.players).find(([id, p]) => id !== from && p.name === m.name && p.offline);
-      if (old) { H.players[from] = Object.assign({}, old[1], { offline: false }); delete H.players[old[0]]; }
+      if (old) {
+        H.players[from] = Object.assign({}, old[1], { offline: false }); delete H.players[old[0]];
+        const pw = H.players[from].power; if (pw && H.awayBots.has(pw)) { H.awayBots.delete(pw); H.bots.delete(pw); }
+      }
       else if (!pl) H.players[from] = { name: String(m.name || 'Player').slice(0, 16), power: null, zone: 'hall', pose: null };
       pushLobby(); sendTo(from, { t: 'rooms', rooms: H.rooms });
       if (H.started) sendTo(from, { t: 'state', game: H.game, waiting: waitingList(), bots: [...H.bots] });
@@ -743,7 +860,10 @@ function hostHandle(from, m) {
     case 'claim': {
       if (!pl) break;
       if (m.power === null) { if (pl.power && H.started) H.bots.add(pl.power); pl.power = null; }
-      else if (POW[m.power] && !Object.values(H.players).some(p => p !== pl && p.power === m.power)) { if (pl.power && H.started) H.bots.add(pl.power); pl.power = m.power; H.bots.delete(m.power); }
+      else if (POW[m.power] && !Object.values(H.players).some(p => p !== pl && p.power === m.power && !p.offline)) {
+        for (const p of Object.values(H.players)) if (p !== pl && p.power === m.power) p.power = null; // an away player's seat
+        if (pl.power && H.started) H.bots.add(pl.power); pl.power = m.power; H.bots.delete(m.power); H.awayBots.delete(m.power);
+      }
       pushLobby(); if (H.started) broadcastState();
       break;
     }
@@ -760,8 +880,16 @@ function hostHandle(from, m) {
       H.submitted[pl.power] = true; broadcastState(); setTimeout(() => tryResolve(false), 300); break;
     }
     case 'force': if (from === NET.myId) tryResolve(true); break;
+    case 'botplay': {
+      if (from !== NET.myId || !POW[m.power]) break;
+      const holder = Object.values(H.players).find(p => p.power === m.power);
+      if (m.on) { H.bots.add(m.power); if (holder) H.awayBots.add(m.power); }
+      else if (holder && !holder.offline) { H.bots.delete(m.power); H.awayBots.delete(m.power); }
+      else if (holder) { H.bots.delete(m.power); H.awayBots.delete(m.power); }
+      pushLobby(); broadcastState(); setTimeout(() => tryResolve(false), 300); break;
+    }
     case 'newgame': if (from === NET.myId) { H.started = false; H.game = null; pushLobby(); broadcastState(); } break;
-    case 'pose': if (pl) { pl.pose = m.pose; if (pl.zone !== m.pose.z) { pl.zone = m.pose.z; zoneChanged(from); } } break;
+    case 'pose': if (pl) { pl.pose = m.pose; if (pl.zone !== m.pose.z) { pl.zone = m.pose.z; zoneChanged(from); pushLobby(); } } break;
     case 'lock': {
       const r = H.rooms[m.room];
       if (pl && r && pl.zone === m.room) { r.locked = !!m.locked; r.members = r.locked ? Object.keys(H.players).filter(id => H.players[id].zone === m.room) : []; sendRooms(); }
@@ -805,7 +933,11 @@ setInterval(() => {
 function clientHandle(m) {
   switch (m.t) {
     case 'lobby': {
-      S.lobby = m; const me = m.players.find(p => p.id === NET.myId);
+      const before = Object.fromEntries((S.lobby.players || []).map(p => [p.id, p.offline]));
+      for (const p of m.players) {
+        if (before[p.id] === false && p.offline) toast(p.name + ' left the game' + (NET.isHost && p.power ? '. Open Players to let a bot play for them' : ''));
+      }
+      S.lobby = m; menuDirty = true; const me = m.players.find(p => p.id === NET.myId);
       S.power = me ? me.power : null; renderSeats(); updateCalls();
       if (!S.spawned && me) spawn();
       refreshUI(); drawMyOrders(); break;
@@ -837,8 +969,9 @@ function onState(m) {
 function spawn() {
   S.spawned = true;
   const idx = S.power ? R.POWERS.findIndex(p => p.id === S.power) : S.lobby.players.findIndex(p => p.id === NET.myId);
-  const a = (Math.max(0, idx) / 5) * Math.PI * 2 + 0.3;
-  rig.position.set(Math.sin(a) * 2.35, 0, Math.cos(a) * 2.35); rig.rotation.y = a;
+  const a = (Math.max(0, idx) / R.POWERS.length) * Math.PI * 2 + 0.2;
+  const x = Math.sin(a) * 4.4, z = Math.cos(a) * 3.0;
+  rig.position.set(x, 0, z); rig.rotation.y = Math.atan2(x, z);
 }
 
 // voice: a mesh of audio calls, gated by room
@@ -869,23 +1002,34 @@ function gateAudio() {
 
 // ------------------------------------------------------------------ lobby UI
 function showLobby(v) { $('lobby').hidden = !v; $('hud').hidden = v || renderer.xr.isPresenting; }
+function seatRows() {
+  const L = S.lobby.players || [], started = S.lobby.started, bots = S.lobby.bots || [];
+  return R.POWERS.map(pw => {
+    const h = L.find(p => p.power === pw.id), isMe = !!h && h.id === NET.myId, bot = started && bots.includes(pw.id);
+    const who = h ? h.name + (isMe ? ' (you)' : '') : (bot ? 'Bot' : 'Open');
+    let st = '';
+    if (h) {
+      st = h.offline ? (bot ? 'left, a bot is playing' : 'left the game') : (h.zone && ROOMS[h.zone] ? 'in the ' + ROOMS[h.zone].name : 'at the table');
+      if (started && S.game && !S.game.winner && !h.offline && !bot) st += S.waiting.includes(pw.id) ? ', writing orders' : ', orders in';
+    } else if (bot) st = 'played by a bot';
+    if (S.game && !R.alive(S.game, pw.id)) st = 'out of the game';
+    const btns = [];
+    if (isMe) btns.push({ id: 'claim:', label: 'Leave seat' });
+    else if (!h || h.offline) btns.push({ id: 'claim:' + pw.id, label: started ? 'Take over' : 'Take' });
+    if (NET.isHost && started && h && !isMe) btns.push(bot ? { id: 'botoff:' + pw.id, label: 'Stop bot' } : { id: 'boton:' + pw.id, label: 'Let a bot play' });
+    return { pw, who, st, btns, isMe, offline: h && h.offline };
+  });
+}
 function renderSeats() {
   $('start1').hidden = true; $('seats').hidden = false;
   $('codeline').innerHTML = NET.online ? (NET.isHost ? 'Room code <span class="big">' + esc(NET.code) + '</span><br><span class="note">Friends open this same page on their Quest, type the code and press Join.</span>' : 'Joined room <span class="big">' + esc(NET.code) + '</span>') : 'Practice game on this device';
-  const players = S.lobby.players;
-  $('seatlist').innerHTML = R.POWERS.map(pw => {
-    const holder = players.find(p => p.power === pw.id);
-    const isMe = holder && holder.id === NET.myId;
-    const who = holder ? esc(holder.name) + (holder.offline ? ' (away)' : '') : (S.lobby.started && S.bots.includes(pw.id) ? 'bot' : 'open');
-    const btn = isMe ? `<button data-claim="">Leave</button>` : holder ? '' : `<button data-claim="${pw.id}">${S.lobby.started ? 'Take over' : 'Take'}</button>`;
-    return `<div class="seat"><i class="sw" style="background:${pw.color}"></i><b>${pw.name}</b><span>${who}</span>${btn}</div>`;
-  }).join('');
+  $('seatlist').innerHTML = seatRows().map(r => `<div class="seat"><i class="sw" style="background:${r.pw.color}"></i><b>${esc(r.pw.name)}</b><span>${esc(r.who)}${r.st ? '<br><small>' + esc(r.st) + '</small>' : ''}</span>${r.btns.map(b => `<button data-a="${b.id}">${esc(b.label)}</button>`).join('')}</div>`).join('');
   $('start').hidden = !NET.isHost || S.lobby.started;
   $('closeSeats').hidden = !S.lobby.started;
-  const others = players.filter(p => !p.power && !p.offline).map(p => esc(p.name));
-  $('seatnote').innerHTML = 'Open houses are played by bots once the game starts. Anyone can take a bot\'s house later.' + (others.length ? '<br>Without a house: ' + others.join(', ') : '');
+  const others = (S.lobby.players || []).filter(p => !p.power && !p.offline).map(p => esc(p.name));
+  $('seatnote').innerHTML = (S.lobby.started ? 'Anyone can take over a bot\'s house or the house of someone who left.' : 'Open houses are played by bots once the game starts.') + (others.length ? '<br>Watching without a house: ' + others.join(', ') : '');
 }
-$('seatlist').addEventListener('click', e => { const b = e.target.closest('button'); if (b) send({ t: 'claim', power: b.dataset.claim || null }); });
+$('seatlist').addEventListener('click', e => { const b = e.target.closest('button'); if (b) doAction(b.dataset.a); });
 $('start').addEventListener('click', () => send({ t: 'start' }));
 $('closeSeats').addEventListener('click', () => showLobby(false));
 $('seatsb').addEventListener('click', () => { renderSeats(); showLobby(true); });
@@ -982,6 +1126,7 @@ function tick() {
     const right = new THREE.Vector3(-fwd.z, 0, fwd.x);
     let hovered = null;
     for (const st of ctrls) {
+      pollButtons(st);
       const gp = st.src && st.src.gamepad;
       if (gp) {
         const x = gp.axes[2] || 0, y = gp.axes[3] || 0;
@@ -994,7 +1139,7 @@ function tick() {
         }
       }
       const hit = st.src ? castFrom(st) : null;
-      if (hit) { st.line.scale.z = hit.distance; st.dot.visible = true; st.dot.position.copy(hit.point); if (hit.object.userData.kind === 'prov' && st.hand === 'right') hovered = hit.object.userData.id; }
+      if (hit) { st.line.scale.z = hit.distance; st.dot.visible = true; st.dot.position.copy(hit.point); if (hit.object.userData.kind === 'prov' && st.hand === 'right') hovered = MAPGEO.tri[hit.faceIndex]; }
       else { st.line.scale.z = 4; st.dot.visible = false; }
       st.line.visible = !!st.src;
     }
@@ -1012,6 +1157,7 @@ function tick() {
     S.zone = z; poseTimer = 1;
     if (NET.isHost && !NET.online && H.players[NET.myId]) { H.players[NET.myId].zone = z; zoneChanged(NET.myId); }
     for (const k in minis) minis[k].group.visible = z === k;
+    room.setStudy(z === 'hall' ? null : ROOMS[z].idx);
     if (z !== 'hall') toast(ROOMS[z].name + ': only people in here can hear you'); refreshUI();
   }
   // doors
@@ -1022,12 +1168,11 @@ function tick() {
   // highlights, water, idle troops
   for (const b of boards) {
     if (!b.group.visible) continue;
-    for (const id in b.meshes) {
-      const m = b.meshes[id];
-      const e = (S.selBoard === b && S.sel === id) ? 0x6a4a00 : (S.selBoard === b && S.supTarget === id) ? 0x1d4f7a : (S.hover === id ? 0x2a2a2a : 0);
-      if (m.material.emissive.getHex() !== e) m.material.emissive.setHex(e);
-      if (m.userData.sea) m.position.y = Math.sin(t * 1.3 + m.userData.phase) * 0.025;
-    }
+    const want = {};
+    if (S.hover) want[S.hover] = 'hover';
+    if (S.selBoard === b && S.supTarget) want[S.supTarget] = 'sup';
+    if (S.selBoard === b && S.sel) want[S.sel] = 'sel';
+    setHighlights(b, want);
     for (const p in b.units) {
       const o = b.units[p], ud = o.userData;
       if (ud.flag) ud.flag.rotation.y = Math.sin(t * 3 + ud.phase) * 0.35;
@@ -1043,6 +1188,7 @@ function tick() {
     if (k >= 1) { tweens.splice(i, 1); tw.done && tw.done(); }
   }
   updateAvatars(dt);
+  room.update(t, dt);
   // send pose
   poseTimer += dt;
   if (poseTimer > 0.1 && (NET.online || NET.isHost) && NET.myId) {
@@ -1054,13 +1200,14 @@ function tick() {
   }
   gateTimer += dt; if (gateTimer > 0.25) { gateTimer = 0; gateAudio(); }
   if (panel.visible && panelDirty) { panelDirty = false; drawPanel(); }
+  if (menu.visible && menuDirty) { menuDirty = false; drawMenu(); }
   renderer.render(scene, camera);
 }
 setUnits(main, R.initialState().units); tint(main, R.initialState().owners);
 for (const k in minis) { minis[k].group.visible = false; setUnits(minis[k], R.initialState().units); tint(minis[k], R.initialState().owners); }
-rig.position.set(0, 0, 3.4);
+rig.position.set(0, 0, 3.6);
 refreshUI();
 renderer.setAnimationLoop(tick);
-const VERSION = 'v5';
+const VERSION = 'v6';
 const vEl = document.createElement('p'); vEl.className = 'note'; vEl.textContent = 'Version ' + VERSION; $('lobby').appendChild(vEl);
-window.__accord = { rig, camera, S, H, NET, doAction, clickProvince, tick, main, minis, hostHandle, teleport, playReports };
+window.__accord = { renderer, scene, rig, camera, S, H, NET, doAction, clickProvince, tick, main, minis, hostHandle, teleport, playReports };

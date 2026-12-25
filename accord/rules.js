@@ -2,67 +2,90 @@
 (function (root) {
   'use strict';
 
-  // Map legend: '#' off the board, '.' sea, 'l' land, '*' neutral supply center, A-E home supply centers.
-  // Odd rows are shifted half a hex to the right (odd-r offset layout).
-  const ASCII = [
-    '####.....####',
-    '##...AA.ll..#',
-    '#..llA*l.BB.#',
-    '#.E.ll..l*B.#',
-    '#.EEl*.l*l..#',
-    '#..ll.*.ll..#',
-    '#.*l*l.ll*D.#',
-    '##..CC*l.DD.#',
-    '###..C...####',
+  // An original map of Europe around 1900 on a hex grid. Each region is a group of hex cells grown from a seed cell.
+  // MASK: 'l' land, '.' sea. Odd rows are shifted half a cell to the right (odd-r offset layout).
+  const MASK = [
+  '.........lllllllllllll',
+  '.......llll..lllllllll',
+  '.......llll..lllllllll',
+  '......lllll..lllllllll',
+  '...l.....ll..lllllllll',
+  '..ll...ll...llllllllll',
+  '.l.ll...llllllllllllll',
+  'll.ll.llllllllllllllll',
+  '......llllllllllllllll',
+  '..llllllllllllllllllll',
+  '....llllllllllllllllll',
+  '.llllllll.lllll....lll',
+  '.lllll...l..lll....lll',
+  '.llll....ll.l.llllllll',
+  '.lll.....ll..l.lllllll',
+  '....llll..........llll',
+  '..lllllll.........llll',
   ];
-
+  // [name, row, col, supply center, home power]
+  const LAND = [
+  ['Edinburgh',5,3,1,'B'],['Clyde',5,2],['Liverpool',6,3,1,'B'],['York',6,4],['Wales',7,3],['London',7,4,1,'B'],
+  ['Ireland',6,1],
+  ['Brest',9,2,1,'F'],['Normandy',9,4],['Paris',9,5,1,'F'],['Lorraine',9,6],['Burgundy',10,6],['Gascony',10,4],['Marseille',11,6,1,'F'],
+  ['Galicia',11,1],['Lisbon',14,1,1],['Madrid',13,3,1],['Catalonia',12,5],['Andalusia',14,3],
+  ['Holland',7,6,1],['Belgium',8,6,1],
+  ['Hamburg',6,8,1,'G'],['Berlin',7,9,1,'G'],['Munich',9,8,1,'G'],['Rhineland',8,7],['Prussia',6,12],['Silesia',7,10],['Saxony',8,9],
+  ['Denmark',5,8,1],['Norway',3,8,1],['Sweden',4,9,1],['Lapland',0,11],['Trondelag',1,8],['Finland',2,14],
+  ['St Petersburg',3,15,1,'R'],['Moscow',5,18,1,'R'],['Odessa',10,16,1,'R'],['Warsaw',7,12,1],['Livonia',5,13],['Minsk',6,15],['Ukraine',8,16],
+  ['Archangel',1,19],['Volga',9,20],['Kazan',4,21],['Karelia',1,15],['Smolensk',6,17],['Kursk',8,19],['Vologda',2,18],['Don',10,19],['Caucasus',12,20],
+  ['Vienna',9,10,1,'A'],['Budapest',9,11,1,'A'],['Trieste',10,10,1,'A'],['Bohemia',8,10],['Galicia East',8,13],['Tyrol',9,9],['Transylvania',10,13],
+  ['Venice',10,9,1,'I'],['Rome',12,9,1,'I'],['Naples',13,9,1,'I'],['Piedmont',10,8],['Tuscany',11,8],['Apulia',13,10],['Sicily',14,9],
+  ['Switzerland',10,7],
+  ['Serbia',11,12,1],['Bosnia',11,11],['Dalmatia',11,10],['Romania',11,14,1],['Bulgaria',12,14,1],['Greece',14,13,1],['Albania',12,12],['Macedonia',13,12],
+  ['Constantinople',13,14,1,'T'],['Smyrna',14,15,1,'T'],['Ankara',13,16,1,'T'],['Armenia',13,19],['Syria',15,18],['Trebizond',12,19],
+  ['Morocco',16,2],['Algeria',15,5],['Tunis',16,8,1],
+  ];
+  const SEA = [
+  ['Norwegian Sea',1,3],['North Atlantic',4,0],['Irish Sea',7,2],['North Sea',5,5],['Skagerrak',4,8],
+  ['Gulf of Bothnia',2,11],['Baltic Sea',5,10],['English Channel',8,4],['Celtic Sea',8,1],['Bay of Biscay',10,2],['Mid-Atlantic',13,0],
+  ['Alboran Sea',15,2],['Western Med',14,5],['Gulf of Lion',12,6],['Tyrrhenian Sea',13,8],['Adriatic Sea',11,9],['Ionian Sea',14,11],
+  ['Central Med',15,10],['Aegean Sea',14,14],['Eastern Med',15,15],['Black Sea',11,16],
+  ];
+  
   const POWERS = [
-    { id: 'A', name: 'Ashmark', color: '#d8483b' },
-    { id: 'B', name: 'Velor', color: '#3c7fd6' },
-    { id: 'C', name: 'Teyra', color: '#3aa564' },
-    { id: 'D', name: 'Korrin', color: '#e0a72e' },
-    { id: 'E', name: 'Sudal', color: '#9a5bd1' },
+    { id: 'B', name: 'Britain', color: '#c63d3d' },
+    { id: 'F', name: 'France', color: '#3f70cc' },
+    { id: 'G', name: 'Germany', color: '#8a9099' },
+    { id: 'A', name: 'Austria-Hungary', color: '#dba339' },
+    { id: 'I', name: 'Italy', color: '#3f9d5b' },
+    { id: 'R', name: 'Russia', color: '#eee8da' },
+    { id: 'T', name: 'Ottoman Empire', color: '#2ea6a3' },
   ];
-
-  const NAMES = ['Varn', 'Ossery', 'Kell', 'Morrow', 'Tavel', 'Brisk', 'Halden', 'Quill', 'Ember', 'Lorne', 'Saska', 'Ilwick',
-    'Dunmere', 'Corve', 'Pellin', 'Rook', 'Thessa', 'Wend', 'Garrow', 'Fenn', 'Umber', 'Yarrow', 'Calder', 'Nimes',
-    'Orrin', 'Bastle', 'Merrick', 'Zell', 'Harrow', 'Ivel', 'Kestrel', 'Lumen', 'Sorrel', 'Tamsk', 'Vesk', 'Wyre',
-    'Aldry', 'Brannock', 'Cindral', 'Drovan', 'Eskar', 'Falow', 'Grist', 'Hollin', 'Juno', 'Karst', 'Lyse', 'Mallow'];
-  const SEAS = ['Glass', 'Grey', 'Salt', 'Storm', 'Amber', 'Quiet', 'Iron', 'Pearl', 'Mist', 'Coral', 'Whale', 'Tide',
-    'Gull', 'Reed', 'Cobalt', 'Silver', 'Kelp', 'Drift', 'Frost', 'Lantern', 'Raven', 'Shoal', 'Brine', 'Echo', 'Sable',
-    'Ash', 'Tern', 'Sunken', 'North', 'Copper', 'Heron', 'Dusk'];
 
   function buildMap() {
-    const provs = {}; // id -> {id, r, c, land, sc, home, name, adj:[], coastal}
-    const grid = {};
-    let li = 0, si = 0;
-    for (let r = 0; r < ASCII.length; r++) {
-      for (let c = 0; c < ASCII[r].length; c++) {
-        const ch = ASCII[r][c];
-        if (ch === '#') continue;
-        const land = ch !== '.';
-        const id = 'p' + r + '_' + c;
-        const p = {
-          id, r, c, land,
-          sc: ch === '*' || /[A-E]/.test(ch),
-          home: /[A-E]/.test(ch) ? ch : null,
-          name: land ? NAMES[li++ % NAMES.length] : (SEAS[si++ % SEAS.length] + ' Sea'),
-          adj: [],
-        };
-        provs[id] = p;
-        grid[r + ',' + c] = id;
-      }
-    }
-    const nb = (r, c) => (r & 1)
+    const rows = MASK.length, cols = MASK[0].length;
+    const nb = (r, c) => ((r & 1)
       ? [[r - 1, c], [r - 1, c + 1], [r, c - 1], [r, c + 1], [r + 1, c], [r + 1, c + 1]]
-      : [[r - 1, c - 1], [r - 1, c], [r, c - 1], [r, c + 1], [r + 1, c - 1], [r + 1, c]];
-    for (const id in provs) {
-      const p = provs[id];
-      for (const [rr, cc] of nb(p.r, p.c)) { const q = grid[rr + ',' + cc]; if (q) p.adj.push(q); }
+      : [[r - 1, c - 1], [r - 1, c], [r, c - 1], [r, c + 1], [r + 1, c - 1], [r + 1, c]])
+      .filter(([a, b]) => a >= 0 && a < rows && b >= 0 && b < cols);
+    const isLand = (r, c) => MASK[r][c] === 'l';
+    const provs = {}, list = [];
+    for (const [name, r, c, sc, home] of LAND) list.push({ name, r, c, land: true, sc: !!sc, home: home || null });
+    for (const [name, r, c] of SEA) list.push({ name, r, c, land: false, sc: false, home: null });
+    const owner = {}, q = [];
+    for (const p of list) {
+      p.id = 'p' + p.r + '_' + p.c; p.cells = []; p.adj = [];
+      owner[p.r + ',' + p.c] = p.id; q.push([p.r, p.c]); provs[p.id] = p;
+    }
+    while (q.length) {
+      const [r, c] = q.shift(); const id = owner[r + ',' + c];
+      for (const [a, b] of nb(r, c)) { const k = a + ',' + b; if (!owner[k] && isLand(a, b) === provs[id].land) { owner[k] = id; q.push([a, b]); } }
+    }
+    const cells = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const id = owner[r + ',' + c]; if (!id) continue; cells.push({ r, c, prov: id }); provs[id].cells.push([r, c]); }
+    for (const cell of cells) for (const [a, b] of nb(cell.r, cell.c)) {
+      const o = owner[a + ',' + b]; const p = provs[cell.prov];
+      if (o && o !== cell.prov && !p.adj.includes(o)) p.adj.push(o);
     }
     for (const id in provs) { const p = provs[id]; p.coastal = p.land && p.adj.some(q => !provs[q].land); }
     const scCount = Object.values(provs).filter(p => p.sc).length;
-    return { provs, grid, rows: ASCII.length, cols: ASCII[0].length, scCount, winAt: Math.floor(scCount / 2) + 1 };
+    return { provs, cells, owner, nb, rows, cols, scCount, winAt: Math.floor(scCount / 2) + 1 };
   }
 
   const MAP = buildMap();
